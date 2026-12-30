@@ -243,11 +243,3 @@ footer a {color:inherit;text-decoration:underline}
 .profession-tab[aria-pressed="true"] {border-color:#a68b54;color:var(--gold-bright);background:linear-gradient(180deg,#51422c,#372c1e);box-shadow:inset 0 2px 0 #c6a567}
 .profession-tab:hover:not(:disabled) {color:var(--gold-bright);border-color:#a68b54}
 @media (max-width:680px) {.profession-tabs{padding:7px 8px 0}.profession-tab{flex:1;padding:6px 7px}.profession-tab img{width:21px;height:21px}}
-
-/* Guild recommendations are owner-curated and distinct from personal gold stars. */
-.guild-filter {color:#b6dfcf;font:600 11px/1.2 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 8px;white-space:nowrap}
-.guild-filter span {color:#82c9b1;font-size:14px}
-.guild-filter[aria-pressed="true"] {background:linear-gradient(180deg,#244c40,#19352c);border-color:#82c9b1;color:#e0f6ec}
-.guild-mark {color:#82c9b1;font-size:13px;min-width:11px;text-align:center;flex-shrink:0}
-.guild-recommendation {color:#b6dfcf;font:500 12px/1.4 system-ui,sans-serif;margin:0 0 12px}
-@media (max-width:380px) {.guild-filter{padding:4px 5px;gap:3px}}

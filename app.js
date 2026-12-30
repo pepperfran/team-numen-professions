@@ -83,27 +83,6 @@ function normalizeCatalog(input){
  }
  return result;
 }
-// The owner-curated list is separate from recipes and browser favorites.
-function normalizeRecommendations(input){
- const result=Object.fromEntries(professionNames.map(p=>[p,[]]));
- if(input===undefined||input===null)return result; // backwards-compatible catalogue
- if(!input||typeof input!=="object"||Array.isArray(input)||input.schema!==1||
-    !input.professions||typeof input.professions!=="object"||Array.isArray(input.professions))throw new Error("Invalid guild recommendations.");
- for(const [profession,rows] of Object.entries(input.professions)){
-  if(!professionNames.includes(profession)||!Array.isArray(rows)||rows.length>300)throw new Error("Invalid recommendation profession or list.");
-  const seen=new Set();
-  result[profession]=rows.map(r=>{
-   const id=idValue(r?.id);
-   if(!r||!id||typeof r.name!=="string"||!clean(r.name)||r.name.length>200||seen.has(id))throw new Error("Invalid or duplicate guild recommendation.");
-   seen.add(id);
-   return {id:Number(id),name:clean(r.name)};
-  });
- }
- return result;
-}
-function recommendationIDs(recommendations,profession){
- return new Set((recommendations[profession]||[]).map(r=>String(r.id)));
-}
 // Same spell ID = same recipe. Preserve providers and select a known material
 // list, preferring the selected character or latest complete export.
 function materialSignature(recipe){
@@ -145,9 +124,9 @@ function groupRecipes(recipes){
  for(const r of recipes){const label=recipeGroup(r);if(!groups.has(label))groups.set(label,[]);groups.get(label).push(r);}
  return [...groups].map(([label,recipes])=>({label,recipes}));
 }
-function filterRecipes(recipes,query,isFavorite,onlyFavorite,isRecommended=()=>false,onlyRecommended=false){
+function filterRecipes(recipes,query,isFavorite,onlyFavorite){
  const q=String(query||"").trim().toLowerCase();
- return recipes.filter(r=>(!onlyFavorite||isFavorite(r))&&(!onlyRecommended||isRecommended(r))&&(!q||[r.name,r.category,recipeGroup(r),r.description,...(r.providers||[]).map(p=>p.character),...(r.reagents||[]).flatMap(x=>[x.name,...(x.alternatives||[])])].some(x=>String(x??"").toLowerCase().includes(q))));
+ return recipes.filter(r=>(!onlyFavorite||isFavorite(r))&&(!q||[r.name,r.category,recipeGroup(r),r.description,...(r.providers||[]).map(p=>p.character),...(r.reagents||[]).flatMap(x=>[x.name,...(x.alternatives||[])])].some(x=>String(x??"").toLowerCase().includes(q))));
 }
 // Wowhead's documented links resolve the version-specific icons and tooltip.
 function wowheadReference(kind,id){
@@ -189,9 +168,9 @@ async function wowheadIcon(kind,id,fetcher=globalThis.fetch){
  }
  return wowheadIconCache.get(key);
 }
-if(typeof module!=="undefined")module.exports={validateSnapshot,normalizeGuild,normalizeCatalog,normalizeRecommendations,recommendationIDs,professions,memberKey,mergeRecipes,slotFor,recipeGroup,groupRecipes,filterRecipes,wowheadReference,wowheadIconURL,wowheadIcon};
+if(typeof module!=="undefined")module.exports={validateSnapshot,normalizeGuild,normalizeCatalog,professions,memberKey,mergeRecipes,slotFor,recipeGroup,groupRecipes,filterRecipes,wowheadReference,wowheadIconURL,wowheadIcon};
 if(typeof document!=="undefined"){
-let data=base,failed=false,selected=null,qty=1,onlyFav=false,favs={},selectedMember="",activeProfession="Enchanting",catalogues={},onlyGuild=false,recommendations=normalizeRecommendations(),recommendedIDs=new Set();
+let data=base,failed=false,selected=null,qty=1,onlyFav=false,favs={},selectedMember="",activeProfession="Enchanting",catalogues={};
 const terms=()=>professions[activeProfession];
 const crafterLabel=n=>n===1?terms().singular:terms().plural;
 const collapsed=new Set();
@@ -245,7 +224,6 @@ function refreshWowhead(){
 }
 $("wowhead-tooltips")?.addEventListener("load",refreshWowhead);
 function starKey(id){return (activeProfession==="Enchanting"?"recipe::":"engineering::recipe::")+id;}
-function isRecommended(r){return recommendedIDs.has(String(r.id));}
 function isFav(r){return Object.hasOwn(favs,starKey(r.id))?favs[starKey(r.id)]===true:r.favorite===true;}
 function toggleFav(r){favs[starKey(r.id)]=!isFav(r);saveJSON(favKey,favs);render();}
 const exportDateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Vienna",year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"});
@@ -278,9 +256,8 @@ function status(){
   $("skill-bar").style.width=p+"%";const bar=$("skill-bar").parentElement;bar.setAttribute("aria-valuemax",member.maxSkill||100);bar.setAttribute("aria-valuenow",member.skill);
  }
  const fav=$("favorites-filter");fav.textContent=onlyFav?"★":"☆";fav.title=onlyFav?"Show all recipes":"Show favorites only";fav.setAttribute("aria-label",fav.title);fav.setAttribute("aria-pressed",String(onlyFav));
- const guild=$("guild-filter");guild.setAttribute("aria-pressed",String(onlyGuild));guild.title=onlyGuild?"Show all guild recipes":"Show guild recommendations only";
 }
-function filtered(){return filterRecipes(data.recipes,$("search").value,isFav,onlyFav,isRecommended,onlyGuild);}
+function filtered(){return filterRecipes(data.recipes,$("search").value,isFav,onlyFav);}
 function selectRecipe(r){
  selected=r.id;qty=1;
  for(const el of $("recipe-list").querySelectorAll(".recipe")){const active=el.dataset.recipeId===selected;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));}
@@ -290,7 +267,7 @@ function selectRecipe(r){
 function renderList(){
  const rs=filtered();if(!rs.some(r=>r.id===selected)){selected=rs[0]?.id??null;qty=1;}
  const list=$("recipe-list");list.replaceChildren();
- if(!rs.length){list.append(text("p",failed?"Could not load recipes.":data.recipes.length?(onlyFav&&onlyGuild?"No matching personal favorites in guild recommendations.":onlyGuild?"No matching guild recommendations.":onlyFav?"No matching favorites.":"No matching recipes."):"No recipes published yet.","empty-list"));return;}
+ if(!rs.length){list.append(text("p",failed?"Could not load recipes.":data.recipes.length?(onlyFav?"No matching favorites.":"No matching recipes."):"No recipes published yet.","empty-list"));return;}
  groupRecipes(rs).forEach(({label,recipes},i)=>{
   const group=text("section","","recipe-group");
   const items=text("div","","group-items");items.id="recipe-group-"+i;items.setAttribute("role","list");
@@ -304,11 +281,8 @@ function renderList(){
    const row=document.createElement("div");row.setAttribute("role","listitem");
    const b=button("",()=>selectRecipe(r),"recipe"+(r.id===selected?" active":""));b.dataset.recipeId=r.id;b.setAttribute("aria-pressed",String(r.id===selected));
    const star=text("span",isFav(r)?"★":"","favorite-mark");star.setAttribute("aria-hidden","true");
-   const guildMark=text("span",isRecommended(r)?"◆":"","guild-mark");
-   if(isRecommended(r)){guildMark.title="Guild recommended";guildMark.setAttribute("aria-label","Guild recommended");}
-   else guildMark.setAttribute("aria-hidden","true");
    const providerCount=text("span",String(r.providers.length),"provider-count");providerCount.setAttribute("aria-label",r.providers.length+" "+crafterLabel(r.providers.length));
-   b.append(text("span",r.name,"recipe-name"),guildMark,providerCount,star);row.append(b);items.append(row);
+   b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);items.append(row);
   }
   group.append(header,items);list.append(group);
  });
@@ -328,7 +302,6 @@ function renderDetails(){
  const info=text("h2","","recipe-heading");info.append(recipe.wrap);
  const star=button(isFav(r)?"★":"☆",()=>toggleFav(r),"fav-button");star.setAttribute("aria-label",isFav(r)?"Remove from favorites":"Add to favorites");
  star.setAttribute("aria-pressed",String(isFav(r)));top.append(info,star);box.append(top);
- if(isRecommended(r))box.append(text("p","◆ Guild recommended","guild-recommendation"));
  if(r.description)box.append(text("p",r.description,"detail-description"));
  box.append(text("div","","detail-divider"));
  const available=text("section","","available-from");
@@ -379,10 +352,9 @@ function populateMembers(){
 }
 function changeProfession(profession){
  if(!Object.hasOwn(catalogues,profession))return;
- activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;onlyGuild=false;collapsed.clear();
+ activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;collapsed.clear();
  $("search").value="";
  const guild=catalogues[profession];
- recommendedIDs=recommendationIDs(recommendations,profession);
  data={...guild,recipes:mergeRecipes(guild.characters)};
  for(const p of professionNames){
   const button=$(p.toLowerCase()+"-tab");
@@ -402,7 +374,6 @@ function changeProfession(profession){
 for(const p of professionNames)$(p.toLowerCase()+"-tab").addEventListener("click",()=>changeProfession(p));
 $("character-filter").addEventListener("change",()=>changeMember($("character-filter").value));
 $("favorites-filter").addEventListener("click",()=>{onlyFav=!onlyFav;collapsed.clear();render();});
-$("guild-filter").addEventListener("click",()=>{onlyGuild=!onlyGuild;collapsed.clear();render();});
 $("search").addEventListener("input",()=>{collapsed.clear();renderList();renderDetails();});
 async function init(){
  favs=Object.assign(Object.create(null),loadJSON(favKey)||{});
@@ -410,9 +381,7 @@ async function init(){
  try{
   const response=await fetch("./data/catalog.json",{cache:"no-cache"});
   if(!response.ok)throw new Error("Snapshot unavailable");
-  const payload=await response.json();
-  catalogues=normalizeCatalog(payload);
-  recommendations=normalizeRecommendations(payload.recommendations);
+  catalogues=normalizeCatalog(await response.json());
   changeProfession("Enchanting");
  }catch{failed=true;}
  render();
