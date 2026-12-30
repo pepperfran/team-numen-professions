@@ -6,13 +6,13 @@ const path=require("node:path");
 const os=require("node:os");
 const {readExports,build}=require("../scripts/build");
 const root=path.join(__dirname,"..");
-test("production build outputs only approved static files and the existing addon",()=>{
+test("production build outputs only approved static files and no retired addon",()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"numen-build-"));
  try{
   const result=build(root,temp);
   const source=readExports(path.join(root,"data","characters"));
   assert.equal(result.characters.length,source.length);
-  assert.ok(fs.existsSync(path.join(temp,"downloads","ForeverEnchantExport.zip")));
+  assert.equal(fs.existsSync(path.join(temp,"downloads","ForeverEnchantExport.zip")),false);
   const data=JSON.parse(fs.readFileSync(path.join(temp,"data","catalog.json"),"utf8"));
   assert.equal(data.characters.length,source.length);
   assert.deepEqual(data.characters.map(c=>c.character).sort(),source.map(c=>c.character).sort());
@@ -50,13 +50,14 @@ test("multi-profession build limits output to validated and separate public reco
   const sync={syncedAt:c.exportedAt,unavailableProfiles:2,incompleteProfiles:0,unmappedRecipeIds:0,unknownMaterialLists:0,rawRoster:"private"};
   const candidate={schema:2,guild:"Team nuMen",professions:[
    {profession:"Enchanting",characters:[{...c,source:"Blizzard API"}],sync},
-   {profession:"Engineering",characters:[{...c,profession:"Engineering",source:"Blizzard API",rawAccount:"private",recipes:[{id:19788,name:"Dense Blasting Powder",category:"Components",reagents:[]}]}],sync}
+   {profession:"Engineering",characters:[{...c,profession:"Engineering",source:"Blizzard API",rawAccount:"private",recipes:[{id:19788,name:"Dense Blasting Powder",category:"Components",reagents:[]}]}],sync},
+   ...["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"].map(profession=>({profession,characters:[],sync}))
   ]};
   const file=path.join(temp,"candidate.json");
   fs.writeFileSync(file,JSON.stringify(candidate));build(root,path.join(temp,"dist"),file);
   const output=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","catalog.json"),"utf8"));
   assert.equal(output.schema,2);
-  assert.deepEqual(output.professions.map(p=>p.profession),["Enchanting","Engineering"]);
+  assert.deepEqual(output.professions.map(p=>p.profession),["Enchanting","Engineering","Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]);
   assert.equal(output.professions[1].characters[0].rawAccount,undefined);
   assert.equal(output.professions[1].sync.rawRoster,undefined);
   candidate.professions[1].sync={...sync,syncedAt:"2026-01-01T00:00:00Z"};

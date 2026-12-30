@@ -86,7 +86,7 @@ test("search can find a member, recipe or reagent",()=>{
 test("invalid identity, duplicate character, malformed IDs and quantity are rejected",()=>{
  assert.throws(()=>normalizeGuild(guild(actual,{...actual,character:"fixture alpha"})),/Duplicate character/);
  assert.throws(()=>validateSnapshot({...actual,character:"<script>"}),/character/);
- assert.throws(()=>validateSnapshot({...actual,profession:"Alchemy"}),/Unsupported profession/);
+ assert.throws(()=>validateSnapshot({...actual,profession:"Mining"}),/Unsupported profession/);
  assert.throws(()=>validateSnapshot({...actual,exportedAt:null}),/timestamp/);
  assert.throws(()=>validateSnapshot({...actual,recipes:[one,one]}),/duplicate/);
  assert.throws(()=>validateSnapshot({...actual,recipes:[{...one,id:"javascript:alert(1)"}]}),/recipe/);
@@ -192,4 +192,24 @@ test("legacy manual catalogue disables Engineering instead of inventing records"
  const ids=await boot(guild(actual));
  assert.equal(ids["engineering-tab"].disabled,true);
  assert.equal(ids["enchanting-tab"].attrs["aria-pressed"],"true");
+});
+
+test("all configured profession tabs switch independently and exclude non-crafting careers",async()=>{
+ const input=multi();
+ const recipe={id:12345,name:"Test Recipe",category:"Food",reagents:[]};
+ for(const profession of ["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]){
+  input.professions.push({profession,characters:[{...actual,profession,recipes:[recipe]}]});
+ }
+ const ids=await boot(input);
+ for(const profession of ["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]){
+  const button=ids[profession.toLowerCase()+"-tab"];
+  assert.equal(button.disabled,false);
+  button.click();
+  assert.equal(ids["profession-link"].textContent,profession);
+  assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ }
+ for(const profession of ["Mining","Herbalism","Skinning","Fishing","First Aid"])assert.equal(ids[profession.toLowerCase()+"-tab"],undefined);
+ const invalid=multi();invalid.professions[1].profession="Mining";
+ assert.throws(()=>require("../app.js").normalizeCatalog(invalid),/Invalid or duplicate profession/);
+ assert.doesNotMatch(html,/ForeverEnchantExport|exporter addon/i);
 });

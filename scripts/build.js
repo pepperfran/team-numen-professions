@@ -1,8 +1,7 @@
 "use strict";
 const fs=require("node:fs");
 const path=require("node:path");
-const {execFileSync}=require("node:child_process");
-const {validateSnapshot,normalizeGuild,normalizeCatalog,mergeRecipes}=require("../app.js");
+const {validateSnapshot,normalizeGuild,normalizeCatalog,mergeRecipes,professions}=require("../app.js");
 
 function readExports(dir){
  const files=fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.toLowerCase().endsWith(".json")).map(e=>e.name).sort();
@@ -23,7 +22,7 @@ function readCandidate(file){
  const entries=input.schema===2?input.professions:[{profession:"Enchanting",characters:input.characters,sync:input.sync}];
  if(!Array.isArray(entries)||!entries.every(entry=>entry&&entry.sync&&Array.isArray(entry.characters)&&entry.characters.every(c=>c&&c.source==="Blizzard API")))throw Error("Invalid API candidate.");
  const models=normalizeCatalog(input);
- if(!models.Enchanting.characters.some(c=>c.character.toLowerCase()==="pepper fran"))throw Error("Missing Enchanting anchor.");
+ if(input.schema===2&&Object.keys(models).length!==Object.keys(professions).length)throw Error("Production candidate is missing configured professions.");
  const reference=models.Enchanting.sync?.syncedAt;
  if(!reference||!Object.values(models).every(m=>m.sync?.syncedAt===reference&&m.characters.every(c=>c.exportedAt===reference)))throw Error("Inconsistent API candidate timestamps.");
  return input.schema===2?{professions:models}:models.Enchanting;
@@ -37,13 +36,13 @@ function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),cand
  const model=candidate?readCandidate(candidate):normalizeGuild({schema:1,characters:readExports(path.join(root,"data","characters"))});
  // Validate every export and duplicate before changing the output.
  fs.mkdirSync(path.join(out,"data"),{recursive:true});
- fs.mkdirSync(path.join(out,"downloads"),{recursive:true});
  for(const name of ["index.html","style.css","app.js"])fs.copyFileSync(path.join(root,name),path.join(out,name));
  fs.writeFileSync(path.join(out,".nojekyll"),"");
  fs.writeFileSync(path.join(out,"data","catalog.json"),JSON.stringify(serialize(model),null,2)+"\n");
+ // Remove the retired addon from an existing local build; fresh CI has no downloads.
  const archive=path.join(out,"downloads","ForeverEnchantExport.zip");
  if(fs.existsSync(archive))fs.unlinkSync(archive);
- execFileSync("python3",["-m","zipfile","-c",archive,"ForeverEnchantExport"],{cwd:path.join(root,"addon")});
+ if(fs.existsSync(path.join(out,"downloads"))&&!fs.readdirSync(path.join(out,"downloads")).length)fs.rmdirSync(path.join(out,"downloads"));
  for(const [profession,m] of Object.entries(model.professions||{Enchanting:model}))console.log("Built "+profession+": "+m.characters.length+" crafter(s), "+mergeRecipes(m.characters).length+" distinct recipes.");
  return model;
 }

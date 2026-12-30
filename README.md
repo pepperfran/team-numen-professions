@@ -1,51 +1,43 @@
 # Team nuMen Professions
 
-A public, read-only guild profession directory for WoW Forever. Enchanting and
-Engineering are available as separate tabs, each with a merged recipe list,
-character filter, crafter names, skill, materials, Wowhead links/icons and last
-update timestamps.
+A public, read-only guild profession directory for WoW Forever. Enchanting,
+Engineering, Alchemy, Blacksmithing, Leatherworking, Tailoring and Cooking
+each have a separate tab with recipes, crafter names, skill, materials,
+Wowhead links/icons and last update timestamps. Gathering professions,
+Fishing and First Aid are excluded.
 
 ## Automatic profession synchronization
 
-GitHub Actions retrieves the EU Forever guild roster, reads the available
-members' profession profiles once and enriches their known Enchanting and
-Engineering recipes via the Blizzard API. It publishes only the validated
-profession catalogues to
+GitHub Actions retrieves the EU Forever guild roster, reads available
+members' profession profiles once and enriches their known recipes via
+the Blizzard API. It publishes only validated profession catalogues to
 GitHub Pages, not the roster, raw responses, access tokens or account data.
 
 The workflow runs on pushes to main and every six hours (17 minutes past the
 hour, UTC). To refresh sooner, run **Build and publish Team nuMen professions**
-in Actions with mode `api`. Unavailable or incomplete profiles are omitted;
-the footer indicates coverage limitations and the time of the successful
-retrieval. Blizzard may itself update character profiles with a delay.
-An unexpected synchronization or build failure leaves the last successful
-site online. Only Enchanting and Engineering are imported at this stage. The
-Engineering navigation categories are inferred from English recipe names, not
-represented as authoritative in-game categories.
+in Actions. The catalogue is rebuilt from the current roster and profession
+profiles, so characters who leave the guild or unlearn a profession disappear
+after the next successful synchronization. Unavailable or incomplete profiles
+are omitted; the footer indicates coverage limitations and the time of the
+successful retrieval. Blizzard may itself update character profiles with a delay.
+An unexpected synchronization or build failure leaves the last successful site
+online. Non-Enchanting navigation categories are inferred from English recipe
+names, not represented as authoritative in-game categories.
 
 Blizzard's recipe IDs are not Spell IDs. The synchronizer uses the pinned
 WoW Forever SkillLineAbility DB2 mapping (build 1.60.1.71619, via wago.tools),
-verified against the known Pepper Fran export on every run. Unmapped recipe
-IDs are counted and omitted rather than guessed. If a client patch changes
-the mapping, update the build in scripts/sync-enchanting.py and verify it using
-the read-only **Preview automatic guild professions** workflow before publishing.
-The API supplies reagents where available; existing manually exported
-metadata may fill an absent reagent list for the same verified Spell ID.
-
-## Manual fallback
-
-The existing [Forever Enchant Export addon](https://pepperfran.github.io/team-numen-professions/downloads/ForeverEnchantExport.zip)
-remains available as a fallback. Open Enchanting and enter
-`/enchant-export`, then send only the JSON to the repository owner.
-The owner can update the corresponding file in `data/characters/`.
-These snapshots are not automatically merged as evidence of who knows a
-recipe. To publish the manual snapshots instead, run the Pages workflow with
-mode `manual` explicitly. The manual fallback only contains Enchanting; the Engineering tab is disabled
-until the next successful API run replaces that manual catalogue.
+verified against reference recipes on every run. Unmapped recipe IDs are counted
+and omitted rather than guessed. If a client patch changes the mapping, update
+the build in scripts/sync-enchanting.py and verify it using the read-only
+**Preview automatic guild professions** workflow before publishing.
+The existing JSON snapshots in data/characters/ are retained solely for
+mapping validation and missing reagent metadata for verified Spell IDs; they
+are not used to determine current providers. The retired export addon and its
+manual publication workflow are no longer part of the site.
 
 Members don't need GitHub accounts or repository write access. Nothing can be
-submitted or changed through the public website. All committed manual
-snapshots are public; obtain consent and never commit private information.
+submitted or changed through the public website. Favorites are local to the
+visitor's browser and scoped to the selected profession.
 
 ## Setup
 
@@ -58,7 +50,7 @@ for commits. The workflow has no repository write permission.
 ## Local development
 
 Requires Node.js (20+) and Python 3 (standard library only). No npm packages or
-API credentials are needed to test and build the manual catalogue.
+API credentials are needed to run tests or build a local Enchanting fixture.
 
 ```bash
 node --test tests/*.test.js
@@ -69,12 +61,12 @@ python3 -m http.server 8000 --directory dist
 ```
 
 Open http://localhost:8000. Only explicitly generated/copied static files in
-dist/ are deployed. Favorites are local to the visitor's browser. Wowhead's
-external tooltip service and CDN provide icons and tooltips, with symbolic
-fallback icons if unavailable.
+dist/ are deployed. Wowhead's external tooltip service and CDN provide icons
+and tooltips, with symbolic fallback icons if unavailable.
 
 This is an unofficial fan-made project. WoW Forever and related content belong
 to their respective owners; the project is not affiliated with Blizzard or
 Wowhead.
 
-Source code is licensed under the GNU GPL v3, matching the original project. See LICENSE.
+Source code is licensed under the GNU GPL v3, matching the original project.
+See LICENSE.

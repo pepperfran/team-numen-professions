@@ -1,8 +1,0 @@
-## Interface: 16001, 16000
-## AllowLoadGameType: camelot
-## Title: Forever Enchant Export
-## Notes: Export all learned Enchanting recipes and their materials as JSON.
-## Author: Team nuMen
-## Version: 1.0.1
-## SavedVariables: ForeverEnchantExportDB
-ForeverEnchantExport.lua

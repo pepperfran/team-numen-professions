@@ -32,7 +32,7 @@ class FakeClient:
             return data
         if endpoint.endswith("other-player/professions"):
             return {"character":{"slug":"other-player"},"primaries":[]}
-        if endpoint.endswith("private-player/professions"):
+        if endpoint.endswith("private-player/professions") or endpoint.endswith("low-level/professions"):
             raise sync.APIStatus(403,stage)
         if endpoint.endswith("missing-data/professions"):
             return {"primaries":[{"profession":{"id":333},"skill_points":300,"max_skill_points":300}]}
@@ -47,7 +47,7 @@ class TestSync(unittest.TestCase):
         with self.assertRaises(sync.SyncError):sync.parse_map(b"ID,Spell\n1,101\n1,102\n")
     def test_roster_identity(self):
         with self.assertRaises(sync.SyncError):sync.parse_roster({"name":"Other guild"},{"members":[member("Pepper","Fran")]})
-        with self.assertRaises(sync.SyncError):sync.parse_roster({"name":"Team nuMen"},{"members":[member("Other","Player")]})
+        self.assertEqual(sync.parse_roster({"name":"Team nuMen"},{"members":[member("Other","Player")]})[0]["character"],"Other Player")
     def test_known_recipes_are_explicit(self):
         self.assertIsNone(sync.read_enchanting({"primaries":[]}))
         with self.assertRaises(sync.SyncError):sync.read_enchanting({"primaries":[{"profession":{"id":333},"skill_points":300,"max_skill_points":300}]})
@@ -99,7 +99,7 @@ class TestSync(unittest.TestCase):
         client=Multi()
         result=sync.build_professions(client,{**{i:i+100 for i in range(1,12)},21:201,22:202},[manual()])
         self.assertEqual(result["schema"],2)
-        ench,eng=result["professions"]
+        ench,eng=result["professions"][:2]
         self.assertEqual(ench["profession"],"Enchanting")
         self.assertEqual(eng["profession"],"Engineering")
         self.assertEqual(eng["sync"]["uniqueRecipes"],2)
@@ -117,6 +117,47 @@ class TestSync(unittest.TestCase):
         result=sync.build_professions(FakeClient(),{i:i+100 for i in range(1,12)},[manual()])
         self.assertEqual(result["professions"][1]["characters"],[])
         self.assertEqual(result["professions"][1]["sync"]["uniqueRecipes"],0)
+
+    def test_all_crafting_and_cooking_only(self):
+        class All(FakeClient):
+            def get(self,endpoint,namespace="profile",stage=""):
+                data=super().get(endpoint,namespace,stage)
+                if endpoint.endswith("pepper-fran/professions"):
+                    for i,(p,pid) in enumerate(sync.PROFESSIONS.items()):
+                        if p=="Enchanting": continue
+                        group="secondaries" if p=="Cooking" else "primaries"
+                        data.setdefault(group,[]).append({"profession":{"id":pid,"name":p},"skill_points":100,"max_skill_points":300,"known_recipes":[{"id":30+i,"name":p+" Recipe"}]})
+                    for p,pid in [("Mining",186),("Herbalism",182),("Skinning",393),("Fishing",356),("First Aid",129)]:
+                        group="secondaries" if p in ("Fishing","First Aid") else "primaries"
+                        data.setdefault(group,[]).append({"profession":{"id":pid,"name":p},"skill_points":100,"max_skill_points":300,"known_recipes":[{"id":99,"name":"Excluded"}]})
+                return data
+        result=sync.build_professions(All(),{**{i:i+100 for i in range(1,12)},**{i:i+100 for i in range(30,37)}},[manual()])
+        expected={"Alchemy","Blacksmithing","Enchanting","Engineering","Leatherworking","Tailoring","Cooking"}
+        self.assertEqual({p["profession"] for p in result["professions"]},expected)
+        for catalog in result["professions"]:
+            self.assertTrue(catalog["characters"])
+            self.assertTrue(all(c["profession"]==catalog["profession"] for c in catalog["characters"]))
+    def test_pepper_can_leave_without_blocking_sync(self):
+        class NoPepper(FakeClient):
+            def get(self,endpoint,namespace="profile",stage=""):
+                if endpoint.endswith("/roster"):
+                    return {"members":[member("Vex","Rokari")]}
+                return super().get(endpoint,namespace,stage)
+        result=sync.build_professions(NoPepper(),{i:i+100 for i in range(1,12)},[manual()])
+        self.assertEqual([c["character"] for c in result["professions"][0]["characters"]],["Vex Rokari"])
+        self.assertEqual(result["professions"][0]["sync"]["verifiedMappingPairs"],10)
+    def test_no_live_enchanter_static_verification_publishes_empty_enchanting(self):
+        class NoEnchanting(FakeClient):
+            def get(self,endpoint,namespace="profile",stage=""):
+                if endpoint.endswith("/roster"):
+                    return {"members":[member("Other","Player")]}
+                if endpoint.startswith("/data/wow/recipe/"):
+                    rid=int(endpoint.rsplit("/",1)[1])
+                    return {"id":rid,"name":f"Recipe {rid}"}
+                return super().get(endpoint,namespace,stage)
+        result=sync.build_professions(NoEnchanting(),{i:i+100 for i in range(1,11)},[manual()])
+        self.assertEqual(result["professions"][0]["characters"],[])
+        self.assertEqual(result["professions"][0]["sync"]["verifiedMappingPairs"],10)
 
 if __name__=="__main__":
     unittest.main()

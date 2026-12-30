@@ -3,7 +3,12 @@ const $=id=>document.getElementById(id);
 const base={characters:[],recipes:[],exportedAt:null,sync:null};
 const professions={
  Enchanting:{singular:"enchanter",plural:"enchanters",spell:7411,icon:"trade_engraving"},
- Engineering:{singular:"engineer",plural:"engineers",spell:4036,icon:"trade_engineering"}
+ Engineering:{singular:"engineer",plural:"engineers",spell:4036,icon:"trade_engineering"},
+ Alchemy:{singular:"alchemist",plural:"alchemists",spell:2259,icon:"trade_alchemy"},
+ Blacksmithing:{singular:"blacksmith",plural:"blacksmiths",spell:2018,icon:"trade_blacksmithing"},
+ Leatherworking:{singular:"leatherworker",plural:"leatherworkers",spell:2108,icon:"trade_leatherworking"},
+ Tailoring:{singular:"tailor",plural:"tailors",spell:3908,icon:"trade_tailoring"},
+ Cooking:{singular:"cook",plural:"cooks",spell:2550,icon:"inv_misc_food_15"}
 };
 const professionNames=Object.keys(professions);
 const professionName=v=>professionNames.find(p=>p.toLowerCase()===clean(v).toLowerCase());
@@ -75,12 +80,13 @@ function normalizeGuild(input,profession="Enchanting"){
 function normalizeCatalog(input){
  if(!input||typeof input!=="object")throw new Error("Invalid catalogue.");
  if(input.schema===1)return {Enchanting:normalizeGuild(input)};
- if(input.schema!==2||input.guild!=="Team nuMen"||!Array.isArray(input.professions)||input.professions.length!==professionNames.length)throw new Error("Invalid multi-profession catalogue.");
+ if(input.schema!==2||input.guild!=="Team nuMen"||!Array.isArray(input.professions)||!(input.professions.length===professionNames.length||input.professions.length===2))throw new Error("Invalid multi-profession catalogue.");
  const result={};
  for(const entry of input.professions){
   if(!entry||!professionNames.includes(entry.profession)||Object.hasOwn(result,entry.profession))throw new Error("Invalid or duplicate profession.");
   result[entry.profession]=normalizeGuild({schema:1,characters:entry.characters,sync:entry.sync},entry.profession);
  }
+ if(!Object.hasOwn(result,"Enchanting")||!Object.hasOwn(result,"Engineering"))throw new Error("Missing required profession.");
  return result;
 }
 // Same spell ID = same recipe. Preserve providers and select a known material
@@ -111,7 +117,7 @@ function mergeRecipes(characters,selectedKey=""){
 // Keep meaningful game categories, while falling back to the equipment slot for
 // summaries without an in-game category name (for example, Blizzard profiles).
 function recipeGroup(r){
- if(r.profession==="Engineering")return clean(r.sourceCategory)||clean(r.category)||"Other";
+ if(r.profession&&r.profession!=="Enchanting")return clean(r.sourceCategory)||clean(r.category)||"Other";
  const source=clean(r.sourceCategory);
  const generic=/^(enchanting|enchantments?|enchant|unknown|other|classic|recipes?)$/i;
  if(source&&!generic.test(source)&&source.toLowerCase()!==String(r.category).toLowerCase())return source;
@@ -137,7 +143,7 @@ function wowheadReference(kind,id){
 // Verified Wowhead icon names for the published Forever recipes and reagents.
 // The CDN image does not depend on the tooltip script discovering dynamic DOM nodes.
 const wowheadIcons={
- spell:{4036:"trade_engineering",7411:"trade_engraving",1245320:"inv_elemental_mote_mana",7421:"inv_staff_goldfeathered_01",7428:"spell_holy_greaterheal",7418:"spell_holy_greaterheal",1245321:"inv_weapon_shortblade_09"},
+ spell:{4036:"trade_engineering",7411:"trade_engraving",2259:"trade_alchemy",2018:"trade_blacksmithing",2108:"trade_leatherworking",3908:"trade_tailoring",2550:"inv_misc_food_15",1245320:"inv_elemental_mote_mana",7421:"inv_staff_goldfeathered_01",7428:"spell_holy_greaterheal",7418:"spell_holy_greaterheal",1245321:"inv_weapon_shortblade_09"},
  item:{10940:"inv_enchant_duststrange",6217:"inv_misc_flute_01",247786:"inv_elemental_mote_mana",10938:"inv_enchant_essencemagicsmall",4470:"inv_tradeskillitem_01"}
 };
 const knownItemNames={4470:"Simple Wood"};
@@ -223,7 +229,7 @@ function refreshWowhead(){
  }catch{} // A third-party service must never break the catalog.
 }
 $("wowhead-tooltips")?.addEventListener("load",refreshWowhead);
-function starKey(id){return (activeProfession==="Enchanting"?"recipe::":"engineering::recipe::")+id;}
+function starKey(id){return (activeProfession==="Enchanting"?"recipe::":activeProfession.toLowerCase()+"::recipe::")+id;}
 function isFav(r){return Object.hasOwn(favs,starKey(r.id))?favs[starKey(r.id)]===true:r.favorite===true;}
 function toggleFav(r){favs[starKey(r.id)]=!isFav(r);saveJSON(favKey,favs);render();}
 const exportDateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Vienna",year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"});

@@ -21,13 +21,12 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 REGION = "eu"
 GUILD = "Team nuMen"
 GUILD_SLUG = "team-numen"
-ANCHOR = "pepper-fran"
 BUILD = "1.60.1.71619"
 API = "https://eu.api.blizzard.com"
 MAPPING_URL = "https://wago.tools/db2/SkillLineAbility/csv?build=" + BUILD + "&format=csv"
 MAX_ROSTER = 2000
-WORKERS = 5
-PROFESSIONS = {"Enchanting": 333, "Engineering": 202}
+WORKERS = 8
+PROFESSIONS = {"Enchanting": 333, "Engineering": 202, "Alchemy": 171, "Blacksmithing": 164, "Leatherworking": 165, "Tailoring": 197, "Cooking": 185}
 
 class SyncError(Exception):
     pass
@@ -163,8 +162,6 @@ def parse_roster(guild, roster):
         if not full or len(full) > 100 or any(ord(x) < 32 or x in "<>" for x in full):
             raise SyncError("Invalid public character name.")
         parsed.append({"slug": slug, "character": full, "level": c.get("level")})
-    if ANCHOR not in seen:
-        raise SyncError("Verified roster does not contain Pepper Fran.")
     return parsed
 
 def read_profession(payload, profession):
@@ -232,6 +229,25 @@ def check_mapping(anchor, manual, mapping):
         raise SyncError(f"ID mapping validation failed: {verified}/{len(common)} exact matches; {conflict} mismatches.")
     return verified
 
+def static_mapping_reference(client,mapping,manual):
+    wanted = unique_names((int(r["id"]),r["name"]) for r in manual["recipes"])
+    spell_ids = set(wanted.values())
+    candidates = [(rid,sid) for rid,sid in sorted(mapping.items()) if sid in spell_ids][:120]
+    confirmed = {}
+    for rid,sid in candidates:
+        try:
+            detail=client.get("/data/wow/recipe/"+str(rid),"static","Mapping reference")
+        except APIStatus as err:
+            if err.status == 404:
+                continue
+            raise
+        label=name(detail.get("name"))
+        if detail.get("id")==rid and key(label) in wanted and wanted[key(label)]==sid:
+            confirmed[rid]=label
+        if len(unique_names(confirmed.items())) >= 10:
+            break
+    return confirmed
+
 def material_list(detail):
     rows = detail.get("reagents")
     if not isinstance(rows, list) or len(rows) > 100:
@@ -264,6 +280,33 @@ def category_for(label, profession="Enchanting"):
             if re.search(pattern, l):
                 return category
         return "Other"
+    if profession == "Alchemy":
+        for pattern, category in [
+            (r"\b(flask|flasks)\b","Flasks"),(r"\b(transmute|transmutation)\b","Transmutations"),
+            (r"\b(elixir|elixirs)\b","Elixirs"),(r"\b(potion|potions|draught|draughts)\b","Potions"),
+            (r"\b(oil|oils)\b","Oils"),(r"\b(antidote|antivenom|stone|stones|extract|essence)\b","Other consumables")]:
+            if re.search(pattern,l): return category
+        return "Other"
+    if profession in ("Blacksmithing","Leatherworking","Tailoring"):
+        if re.search(r"\b(bag|bags|pouch|quiver|ammo pouch|satchel)\b",l): return "Bags & containers"
+        if re.search(r"\b(armor kit|armor patch|sharpening stone|weightstone|weapon chain|shield spike|spur|spurs|counterweight|shield plating)\b",l): return "Enhancements"
+        if re.search(r"\b(helm|helmet|hood|hat|cap|crown|mask|headband|circlet)\b",l): return "Head"
+        if re.search(r"\b(shoulder|shoulders|shoulderpads|mantle|pauldrons|spaulders|epaulets)\b",l): return "Shoulders"
+        if re.search(r"\b(chestplate|breastplate|vest|robe|robes|tunic|shirt|hauberk|chestpiece|jerkin|armor)\b",l): return "Chest"
+        if re.search(r"\b(bracer|bracers|wristbands|cuffs|bindings)\b",l): return "Bracers"
+        if re.search(r"\b(gloves|gauntlets|mitts|handwraps|grips)\b",l): return "Gloves"
+        if re.search(r"\b(belt|girdle|sash|waistband|cinch|cord)\b",l): return "Waist"
+        if re.search(r"\b(leggings|pants|trousers|greaves|legguards|legplates|legwraps|kilt|breeches)\b",l): return "Legs"
+        if re.search(r"\b(boots|shoes|slippers|sandals|treads|sabatons)\b",l): return "Boots"
+        if re.search(r"\b(cloak|cape|drape|shroud)\b",l): return "Cloaks"
+        if re.search(r"\b(shield|buckler)\b",l): return "Shields"
+        if re.search(r"\b(sword|axe|mace|dagger|knife|spear|blade|hammer|maul|slicer|reaper|cleaver|rapier|dirk|cutlass|saber|sabre|polearm)\b",l): return "Weapons"
+        if re.search(r"\b(bolt of|bar|bars|rod|rods|cured|thread|cloth|hide|leather scraps|buckle|skeleton key|inlaid|folded)\b",l): return "Components"
+        return "Other"
+    if profession == "Cooking":
+        if re.search(r"\b(tea|coffee|ale|wine|brew|juice|water|eggnog|cider|beer)\b",l): return "Drinks"
+        return "Food"
+    if profession != "Enchanting": return "Other"
     if "wand" in l or "staff" in l and not l.startswith("enchant"): return "Wands"
     if l.startswith("runed ") and "rod" in l: return "Runed Enchanting Rods"
     if "oil" in l: return "Wizard Oils"
@@ -288,30 +331,21 @@ def manual_records(directory):
         raise SyncError("Pepper Fran manual comparison snapshot is required.")
     return snapshots
 
-def build_professions(client, mapping, manuals, professions=("Enchanting", "Engineering")):
+def build_professions(client, mapping, manuals, professions=None):
+    professions = tuple(PROFESSIONS) if professions is None else tuple(professions)
     if "Enchanting" not in professions or len(set(professions)) != len(professions) or not all(p in PROFESSIONS for p in professions):
         raise SyncError("Invalid profession selection.")
     guild = client.get("/data/wow/guild/" + GUILD_SLUG, stage="Guild summary")
     roster = parse_roster(guild, client.get("/data/wow/guild/" + GUILD_SLUG + "/roster", stage="Guild roster"))
     manual_anchor = next(c for c in manuals if key(c.get("character")) == "pepper fran")
-    anchor_payload = client.get("/profile/wow/character/" + ANCHOR + "/professions", stage="Anchor professions")
-    anchor = read_enchanting(anchor_payload)
-    if not anchor:
-        raise SyncError("Pepper Fran is not available as an enchanter.")
-    verified = check_mapping(anchor, manual_anchor, mapping)
 
     def read_member(member):
-        if member["slug"] == ANCHOR:
-            payload = anchor_payload
-        elif positive(member.get("level")) and member["level"] < 10:
-            return ("unavailable", member, {})
-        else:
-            try:
-                payload = client.get("/profile/wow/character/" + quote(member["slug"], safe="-") + "/professions", stage="Member professions")
-            except APIStatus as err:
-                if err.status in (403, 404):
-                    return ("unavailable", member, {})
-                raise
+        try:
+            payload = client.get("/profile/wow/character/" + quote(member["slug"], safe="-") + "/professions", stage="Member professions")
+        except APIStatus as err:
+            if err.status in (403, 404):
+                return ("unavailable", member, {}, {})
+            raise
         profile = payload.get("character")
         if isinstance(profile, dict) and profile.get("slug") and key(profile["slug"]) != key(member["slug"]):
             raise SyncError("Member profession profile identity mismatch.")
@@ -321,20 +355,50 @@ def build_professions(client, mapping, manuals, professions=("Enchanting", "Engi
                 records[profession] = ("ok", read_profession(payload, profession))
             except SyncError:
                 records[profession] = ("incomplete", None)
-        return ("ok", member, records)
+        # Learn which API profession types exist without publishing roster or raw payloads.
+        observed = {}
+        for group in ("primaries","secondaries"):
+            for p in payload.get(group,[]) if isinstance(payload.get(group),list) else []:
+                pr = p.get("profession") if isinstance(p,dict) else None
+                if isinstance(pr,dict) and positive(pr.get("id")):
+                    n = name(pr.get("name"))
+                    if re.fullmatch(r"[A-Za-z][A-Za-z -]{0,49}",n):
+                        observed[(group,pr["id"])] = n
+        return ("ok", member, records, observed)
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         read_results = list(pool.map(read_member, roster))
-    unavailable = sum(s == "unavailable" for s, _, _ in read_results)
-    # A single profile request per member yields both professions. Never use
+    unavailable = sum(s == "unavailable" for s, _, _, _ in read_results)
+    if unavailable == len(roster):
+        raise SyncError("No accessible guild professions profiles; retaining last successful site.")
+    # Verify the fixed DB2 mapping against all accessible guild enchanters, not
+    # against the continued membership/profession of Pepper Fran. The original
+    # export is only a Spell-ID reference; it never creates current providers.
+    comparison = {}
+    observed = {}
+    for status, _, records, seen_types in read_results:
+        observed.update(seen_types)
+        if status == "ok" and records["Enchanting"][0] == "ok" and records["Enchanting"][1]:
+            for rid, label in records["Enchanting"][1]["recipes"].items():
+                if rid in comparison and key(comparison[rid]) != key(label):
+                    raise SyncError("Inconsistent Enchanting recipe names.")
+                comparison[rid] = label
+    reference = unique_names((int(r["id"]),r["name"]) for r in manual_anchor["recipes"])
+    if len(set(unique_names(comparison.items())) & set(reference)) < 10:
+        # Without a suitable live comparison (e.g. all enchanters leave), use
+        # the static recipe endpoint and the pinned mapping to verify names.
+        comparison = static_mapping_reference(client,mapping,manual_anchor)
+    verified = check_mapping({"recipes":comparison},manual_anchor,mapping)
+    # The report contains only profession names/IDs, never member identities.
+    print("Observed profession types: " + ", ".join(f"{kind}: {n} ({pid})" for (kind,pid),n in sorted(observed.items())))
+
+    # A single profile request per member yields every configured profession. Never use
     # a manual snapshot to infer knowledge by a private/unavailable character.
     timestamp = now()
     catalogs = []
     for profession in professions:
-        incomplete = sum(s == "ok" and r[profession][0] == "incomplete" for s, _, r in read_results)
-        crafters = [(m, r[profession][1]) for s,m,r in read_results if s == "ok" and r[profession][0] == "ok" and r[profession][1]]
-        if profession == "Enchanting" and not crafters:
-            raise SyncError("No API-accessible enchanters; not replacing the current catalogue.")
+        incomplete = sum(s == "ok" and r[profession][0] == "incomplete" for s, _, r, _ in read_results)
+        crafters = [(m, r[profession][1]) for s,m,r,_ in read_results if s == "ok" and r[profession][0] == "ok" and r[profession][1]]
         if len(crafters) > 200:
             raise SyncError("More than 200 crafters; increase catalogue capacity before publication.")
         catalog = build_profession_catalogue(client,mapping,manuals,profession,crafters,
@@ -414,14 +478,10 @@ def build_profession_catalogue(client,mapping,manuals,profession,crafters,timest
                 if sid in by_spell and by_spell[sid] != record:
                     raise SyncError("Ambiguous duplicate Spell ID in one character.")
                 by_spell[sid] = record
-        if not by_spell:
-            continue
         snapshots.append({"schema":1,"character":member["character"],"region":"EU","faction":"",
             "profession":profession,"source":"Blizzard API","exportedAt":timestamp,
             "skill":ench["skill"],"maxSkill":ench["maxSkill"],"recipes":list(by_spell.values())})
-    if profession == "Enchanting" and (not snapshots or not any(key(c["character"])=="pepper fran" for c in snapshots)):
-        raise SyncError("Missing anchor from final catalogue.")
-    if any(c["recipes"] for _,c in crafters) and not snapshots:
+    if any(c["recipes"] for _,c in crafters) and not any(c["recipes"] for c in snapshots):
         raise SyncError("No mapped recipe IDs for " + profession + ".")
     stats = {"syncedAt":timestamp, "mappingBuild":BUILD, "verifiedMappingPairs":verified,
         "rosterMembers":roster_count, "crafters":len(snapshots),
@@ -436,7 +496,7 @@ def build_profession_catalogue(client,mapping,manuals,profession,crafters,timest
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--all-professions", action="store_true", help="Synchronize Enchanting and Engineering together.")
+    parser.add_argument("--all-professions", action="store_true", help="Synchronize all configured crafting professions and Cooking.")
     args = parser.parse_args()
     client = Blizzard(os.environ.get("BLIZZARD_CLIENT_ID"),os.environ.get("BLIZZARD_CLIENT_SECRET"))
     mapping = fetch_mapping()
