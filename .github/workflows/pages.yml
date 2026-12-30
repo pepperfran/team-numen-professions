@@ -2,7 +2,17 @@ name: Build and publish Team nuMen professions
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 */6 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Catalogue source (manual is an explicit fallback)
+        type: choice
+        options:
+          - api
+          - manual
+        default: api
 permissions:
   contents: read
 concurrency:
@@ -10,6 +20,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 18
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -17,8 +29,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Run tests
-        run: node --test tests/*.test.js
-      - name: Build catalogue and exporter ZIP
+        run: |
+          node --test tests/*.test.js
+          python3 -m unittest discover -s tests -p test_sync_enchanting.py
+      - name: Synchronize guild Enchanting
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'manual'
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python3 scripts/sync-enchanting.py --out "$RUNNER_TEMP/enchanting-candidate.json"
+      - name: Build synchronized catalogue and exporter ZIP
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'manual'
+        run: node scripts/build.js --sync "$RUNNER_TEMP/enchanting-candidate.json"
+      - name: Build explicitly selected manual fallback
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'manual'
         run: node scripts/build.js
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -40,9 +40,19 @@ function validateSnapshot(input){
   }
   recipes.push({id,name,category:slotFor(name,raw.sourceCategory??raw.category),sourceCategory:clean(raw.sourceCategory??raw.category),description:clean(raw.description),difficulty:asCount(raw.difficulty),reagents,favorite:raw.favorite===true});
  }
- return {schema:1,character,region,faction:clean(input.faction),profession:"Enchanting",source:"WoW Forever addon",exportedAt,skill:input.skill,maxSkill:input.maxSkill,recipes};
+ return {schema:1,character,region,faction:clean(input.faction),profession:"Enchanting",source:input.source==="Blizzard API"?"Blizzard API":"WoW Forever addon",exportedAt,skill:input.skill,maxSkill:input.maxSkill,recipes};
 }
 function memberKey(c){return c.region.toLowerCase()+"::"+c.character.normalize("NFKC").toLowerCase();}
+function normalizeSync(input){
+ if(input===undefined||input===null)return null;
+ if(!input||typeof input!=="object"||Array.isArray(input)||typeof input.syncedAt!=="string"||!Number.isFinite(Date.parse(input.syncedAt)))throw new Error("Invalid API synchronization metadata.");
+ const result={syncedAt:new Date(input.syncedAt).toISOString()};
+ for(const field of ["unavailableProfiles","incompleteProfiles","unmappedRecipeIds","unknownMaterialLists"]){
+  if(!bounded(input[field],100000))throw new Error("Invalid synchronization count.");
+  result[field]=input[field];
+ }
+ return result;
+}
 function normalizeGuild(input){
  if(!input||input.schema!==1||!Array.isArray(input.characters)||input.characters.length>200)throw new Error("Invalid guild catalog.");
  const seen=new Set();
@@ -51,7 +61,7 @@ function normalizeGuild(input){
   if(seen.has(key))throw new Error("Duplicate character: "+c.character);
   seen.add(key);return {...c,key};
  }).sort((a,b)=>a.character.localeCompare(b.character,"en",{sensitivity:"base"}));
- return {characters,exportedAt:characters.reduce((latest,c)=>!latest||c.exportedAt>latest?c.exportedAt:latest,null)};
+ return {characters,sync:normalizeSync(input.sync),exportedAt:characters.reduce((latest,c)=>!latest||c.exportedAt>latest?c.exportedAt:latest,null)};
 }
 // Same spell ID = same recipe. Preserve providers and select a known material
 // list, preferring the selected character or latest complete export.
@@ -63,7 +73,7 @@ function materialSignature(recipe){
 function mergeRecipes(characters,selectedKey=""){
  const map=new Map();
  for(const c of characters)for(const r of c.recipes){
-  const provider={key:c.key,character:c.character,region:c.region,skill:c.skill,maxSkill:c.maxSkill,exportedAt:c.exportedAt,recipe:r};
+  const provider={key:c.key,character:c.character,region:c.region,skill:c.skill,maxSkill:c.maxSkill,source:c.source,exportedAt:c.exportedAt,recipe:r};
   if(!map.has(r.id))map.set(r.id,[]);
   map.get(r.id).push(provider);
  }
@@ -196,10 +206,20 @@ function toggleFav(r){favs[starKey(r.id)]=!isFav(r);saveJSON(favKey,favs);render
 const exportDateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Vienna",year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"});
 function status(){
  const stamp=$("last-update-time"),placeholder=$("last-update-status");
- stamp.hidden=!data.exportedAt;placeholder.hidden=!!data.exportedAt;
- if(data.exportedAt){
-  stamp.setAttribute("datetime",data.exportedAt);
-  stamp.textContent=exportDateFormat.format(new Date(data.exportedAt));
+ const timestamp=data.sync?.syncedAt||data.exportedAt;
+ stamp.hidden=!timestamp;placeholder.hidden=!!timestamp;
+ const source=$("sync-source");
+ source.textContent=data.sync?" · Blizzard API sync":timestamp?" · Manual export":"";
+ const syncNote=$("sync-note");
+ const notices=[];
+ if(data.sync?.unavailableProfiles)notices.push(data.sync.unavailableProfiles+" profiles unavailable");
+ if(data.sync?.incompleteProfiles)notices.push(data.sync.incompleteProfiles+" incomplete profiles");
+ if(data.sync?.unmappedRecipeIds)notices.push(data.sync.unmappedRecipeIds+" unmapped recipe IDs");
+ if(data.sync?.unknownMaterialLists)notices.push(data.sync.unknownMaterialLists+" unknown material lists");
+ syncNote.textContent=notices.length?" · "+notices.join(" · "):"";
+ if(timestamp){
+  stamp.setAttribute("datetime",timestamp);
+  stamp.textContent=exportDateFormat.format(new Date(timestamp));
  }else{
   placeholder.textContent=failed?"Unavailable":"Not yet exported";
  }
@@ -268,7 +288,7 @@ function renderDetails(){
   const row=text("div","","provider-row");
   const name=button(p.character,()=>changeMember(p.key),"provider-name");
   name.setAttribute("aria-label","Show recipes by "+p.character);
-  const meta=text("span",p.skill+" / "+p.maxSkill+" · "+exportDateFormat.format(new Date(p.exportedAt)),"provider-meta");
+  const meta=text("span",p.skill+" / "+p.maxSkill+" · "+(p.source==="Blizzard API"?"API · ":"")+exportDateFormat.format(new Date(p.exportedAt)),"provider-meta");
   row.append(name,meta);providers.append(row);
  }
  available.append(providers);box.append(available);

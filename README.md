@@ -1,58 +1,72 @@
 # Team nuMen Professions
 
-A public, read-only guild enchanting directory for WoW Forever. It reuses the
-existing Forever Enchant Export addon and the original compact fantasy-themed
-catalogue, with a merged recipe list, character filter, crafter names, skill,
-material quantities, Wowhead links/icons and last export timestamps.
+A public, read-only guild enchanting directory for WoW Forever. It merges
+learned recipes across Team nuMen enchanters, with a character filter, crafter
+names, skill, materials, Wowhead links/icons and last update timestamps.
 
-## Updating the guild directory
+## Automatic Enchanting synchronization
 
-1. Ask each member to install the [Forever Enchant Export addon](https://pepperfran.github.io/team-numen-professions/downloads/ForeverEnchantExport.zip), open their own Enchanting profession and enter `/enchant-export`.
-2. They copy the **JSON only** and send it to the repository owner via Discord.
-3. The owner creates a file in [`data/characters/`](https://github.com/pepperfran/team-numen-professions/tree/main/data/characters), e.g. `pepper-fran.json`. To update it, edit/replace the **same file** so that the directory contains one snapshot per character.
-4. Commit to `main`. GitHub Actions validates all files, builds a static catalogue
-   and deploys to [GitHub Pages](https://pepperfran.github.io/team-numen-professions/).
+GitHub Actions retrieves the EU Forever guild roster, reads the available
+members' profession profiles and enriches their known Enchanting recipes via
+the Blizzard API. It publishes only the validated Enchanting catalogue to
+GitHub Pages, not the roster, raw responses, access tokens or account data.
 
-Members don't require GitHub accounts or repository write access. Nothing can
-be submitted or changed through the public website. Duplicate character names
-(within a region), malformed data, duplicate recipe IDs and unreasonable values
-fail validation before deployment; fix the offending file and commit again.
-The website's data reflects the latest submitted exports, not a live game sync.
-All snapshots committed to the public repository are publicly readable; obtain
-consent and **do not commit anything other than the intended recipe export**.
+The workflow runs on pushes to main and every six hours (17 minutes past the
+hour, UTC). To refresh sooner, run **Build and publish Team nuMen professions**
+in Actions with mode `api`. Unavailable or incomplete profiles are omitted;
+the footer indicates coverage limitations and the time of the successful
+retrieval. Blizzard may itself update character profiles with a delay.
+An unexpected synchronization or build failure leaves the last successful
+site online. Other professions are not imported yet.
 
-## One-time setup
+Blizzard's recipe IDs are not Spell IDs. The synchronizer uses the pinned
+WoW Forever SkillLineAbility DB2 mapping (build 1.60.1.71619, via wago.tools),
+verified against the known Pepper Fran export on every run. Unmapped recipe
+IDs are counted and omitted rather than guessed. If a client patch changes
+the mapping, update the build in scripts/sync-enchanting.py and verify it using
+the read-only **Preview automatic guild Enchanting** workflow before publishing.
+The API supplies reagents where available; existing manually exported
+metadata may fill an absent reagent list for the same verified Spell ID.
 
-Create the public repository on the intended account. In GitHub **Settings →
-Pages**, select **GitHub Actions** as the source, then run the
-**Build and publish Team nuMen professions** workflow from the Actions tab.
-Use GitHub's private `noreply` identity for commits.
+## Manual fallback
+
+The existing [Forever Enchant Export addon](https://pepperfran.github.io/team-numen-professions/downloads/ForeverEnchantExport.zip)
+remains available as a fallback. Open Enchanting and enter
+`/enchant-export`, then send only the JSON to the repository owner.
+The owner can update the corresponding file in `data/characters/`.
+These snapshots are not automatically merged as evidence of who knows a
+recipe. To publish the manual snapshots instead, run the Pages workflow with
+mode `manual` explicitly. The next successful scheduled API run replaces
+that manual catalogue.
+
+Members don't need GitHub accounts or repository write access. Nothing can be
+submitted or changed through the public website. All committed manual
+snapshots are public; obtain consent and never commit private information.
+
+## Setup
+
+In Settings → Pages, select GitHub Actions. In **Settings → Secrets and variables
+→ Actions**, create repository secrets `BLIZZARD_CLIENT_ID` and
+`BLIZZARD_CLIENT_SECRET`. Use a Blizzard OAuth client. Never put credentials
+in a file, browser script or public log. Use GitHub's private noreply identity
+for commits. The workflow has no repository write permission.
 
 ## Local development
 
 Requires Node.js (20+) and Python 3 (standard library only). No npm packages or
-API keys are required.
+API credentials are needed to test and build the manual catalogue.
 
 ```bash
 node --test tests/*.test.js
+python3 -m unittest discover -s tests -p test_sync_enchanting.py
 node scripts/build.js
 python3 -m http.server 8000 --directory dist
 ```
 
-Open http://localhost:8000. Only the files explicitly copied to `dist/` are
-deployed. The merged catalogue is generated from every JSON file under
-`data/characters/`; there is no manifest to maintain.
-
-## Data handling
-
-Recipe IDs are deduplicated across characters. In all-enchanters mode, the
-latest export with a known reagent list is the material reference. A character
-filter shows their own export, and if material quantities differ across
-exports, the detail view identifies the snapshot being used instead of silently
-mixing them. Only known learned recipes from supplied snapshots are listed.
-Favorites are stored locally in the visitor's browser; no login or secret is
-used. Wowhead's external tooltip service and CDN provide original icons and
-tooltips, with symbolic fallback icons if unavailable.
+Open http://localhost:8000. Only explicitly generated/copied static files in
+dist/ are deployed. Favorites are local to the visitor's browser. Wowhead's
+external tooltip service and CDN provide icons and tooltips, with symbolic
+fallback icons if unavailable.
 
 This is an unofficial fan-made project. WoW Forever and related content belong
 to their respective owners; the project is not affiliated with Blizzard or

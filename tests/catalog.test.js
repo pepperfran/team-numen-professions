@@ -130,5 +130,15 @@ test("browser displays footer timestamp and direct Wowhead recipe and material i
 test("public HTML contains no upload or login form",()=>{
  assert.doesNotMatch(html,/<form|type="file"|type="password"/i);
  assert.match(html,/character-filter/);
- assert.match(html,/Last export/);
+ assert.match(html,/Last update/);
+});
+test("API sync footer and provider source are explicit, with coverage caveats",async()=>{
+ const sync={syncedAt:actual.exportedAt,unavailableProfiles:2,incompleteProfiles:1,unmappedRecipeIds:3,unknownMaterialLists:0,privateData:"not published"};
+ const input={schema:1,characters:[{...actual,source:"Blizzard API"}],sync};
+ const normalized=normalizeGuild(input);
+ assert.equal(normalized.characters[0].source,"Blizzard API");
+ assert.equal(normalized.sync.privateData,undefined);
+ const ids=await boot(input);
+ assert.match(ids["sync-source"].textContent,/Blizzard API sync/);
+ assert.match(ids["sync-note"].textContent,/3 unmapped recipe IDs/);
 });

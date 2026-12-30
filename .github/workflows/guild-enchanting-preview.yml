@@ -1,11 +1,5 @@
 name: Preview automatic guild Enchanting (read-only)
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/sync-enchanting.py'
-      - '.github/workflows/guild-enchanting-preview.yml'
-      - 'tests/test_sync_enchanting.py'
   workflow_dispatch:
 permissions:
   contents: read

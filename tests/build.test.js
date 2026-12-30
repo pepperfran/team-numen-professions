@@ -25,3 +25,21 @@ test("invalid exports fail with a filename before publication",()=>{
  try{fs.writeFileSync(path.join(temp,"broken.json"),"{");assert.throws(()=>readExports(temp),/broken\.json:/);}
  finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+test("API candidate build publishes validated API characters, not manual snapshots or raw fields",()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),"numen-api-"));
+ try{
+  const c=readExports(path.join(root,"data","characters")).find(c=>c.character==="Pepper Fran");
+  const candidate={schema:1,guild:"Team nuMen",characters:[{...c,source:"Blizzard API",rawAccount:"private"}],sync:{syncedAt:c.exportedAt,unavailableProfiles:2,incompleteProfiles:0,unmappedRecipeIds:0,unknownMaterialLists:0,rosterMembers:123}};
+  const file=path.join(temp,"candidate.json");
+  fs.writeFileSync(file,JSON.stringify(candidate));build(root,path.join(temp,"dist"),file);
+  const output=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","catalog.json"),"utf8"));
+  assert.deepEqual(output.characters.map(c=>c.character),["Pepper Fran"]);
+  assert.equal(output.characters[0].source,"Blizzard API");
+  assert.equal(output.characters[0].rawAccount,undefined);
+  assert.equal(output.sync.rosterMembers,undefined);
+  assert.equal(output.sync.unavailableProfiles,2);
+  candidate.characters[0].source="WoW Forever addon";
+  fs.writeFileSync(file,JSON.stringify(candidate));
+  assert.throws(()=>build(root,path.join(temp,"dist"),file),/Invalid API candidate/);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
