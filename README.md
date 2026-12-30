@@ -32,6 +32,31 @@ the read-only **Preview automatic guild professions** workflow before publishing
 The API supplies reagents where available; existing manually exported
 metadata may fill an absent reagent list for the same verified Spell ID.
 
+## Guild recommendations
+
+The green diamond (◆) identifies a centrally curated guild recommendation.
+Use the **Guild** filter to see only recommendations in the selected profession.
+The gold star is still a personal favorite stored only in the visitor's
+browser. Both filters can be combined.
+
+To change the global list, open
+[**data/guild-recommendations.json**](https://github.com/pepperfran/team-numen-professions/blob/main/data/guild-recommendations.json)
+in GitHub, click the edit pencil and add or remove a recipe under its profession.
+Each entry has a numeric Spell ID (the number in its Wowhead spell link) and a
+readable name, for example:
+
+```json
+{"id": 12760, "name": "Goblin Sapper Charge"}
+```
+
+Commit to main; the normal Pages workflow validates and publishes the change.
+Only repository writers can change the central list; visitors cannot edit it.
+The Spell ID is authoritative. A recommendation is displayed only if the
+current catalogue has at least one provider of that recipe; the retained
+configuration becomes visible again when a guild member relearns it.
+The initial selection is a suggested set of endgame enchants and raid
+consumables/utility items, not an exhaustive BiS ranking.
+
 ## Manual fallback
 
 The existing [Forever Enchant Export addon](https://pepperfran.github.io/team-numen-professions/downloads/ForeverEnchantExport.zip)

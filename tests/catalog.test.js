@@ -193,3 +193,49 @@ test("legacy manual catalogue disables Engineering instead of inventing records"
  assert.equal(ids["engineering-tab"].disabled,true);
  assert.equal(ids["enchanting-tab"].attrs["aria-pressed"],"true");
 });
+test("guild recommendation configuration is validated and scoped by profession",()=>{
+ const {normalizeRecommendations,recommendationIDs}=require("../app.js");
+ const config={schema:1,professions:{Enchanting:[{id:one.id,name:one.name,privateField:"not published"}],Engineering:[{id:19788,name:"Dense Blasting Powder"}]}};
+ const normalized=normalizeRecommendations(config);
+ assert.deepEqual(normalized.Enchanting,[{id:one.id,name:one.name}]);
+ assert.ok(recommendationIDs(normalized,"Enchanting").has(String(one.id)));
+ assert.ok(!recommendationIDs(normalized,"Engineering").has(String(one.id)));
+ assert.throws(()=>normalizeRecommendations({schema:1,professions:{Alchemy:[]}}),/Invalid recommendation profession/);
+ assert.throws(()=>normalizeRecommendations({schema:1,professions:{Enchanting:[{id:one.id,name:one.name},{id:String(one.id),name:"Duplicate"}]}}),/duplicate guild recommendation/);
+ assert.throws(()=>normalizeRecommendations({schema:1,professions:{Enchanting:[{id:0,name:"Invalid"}]}}),/Invalid or duplicate guild recommendation/);
+});
+test("guild filter is read-only, scoped, combines with private stars, and never creates unavailable recipes",async()=>{
+ const input=multi();
+ input.recommendations={schema:1,professions:{
+  Enchanting:[{id:one.id,name:one.name},{id:999999,name:"Unavailable recipe"}],
+  Engineering:[{id:19788,name:"Dense Blasting Powder"}]
+ }};
+ const ids=await boot(input);
+ ids["guild-filter"].click();
+ assert.equal(ids["guild-filter"].attrs["aria-pressed"],"true");
+ let rows=ids["recipe-list"].querySelectorAll(".recipe");
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].dataset.recipeId,String(one.id));
+ assert.equal(rows[0].querySelectorAll(".guild-mark")[0].textContent,"◆");
+ assert.match(allText(ids.details),/Guild recommended/);
+ assert.equal(ids.details.querySelectorAll(".fav-button")[0].textContent,"☆");
+ ids.details.querySelectorAll(".fav-button")[0].click();
+ assert.equal(ids.details.querySelectorAll(".fav-button")[0].textContent,"★");
+ ids["favorites-filter"].click();
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ ids.details.querySelectorAll(".fav-button")[0].click();
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,0);
+ ids["favorites-filter"].click();
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ ids["engineering-tab"].click();
+ assert.equal(ids["guild-filter"].attrs["aria-pressed"],"false");
+ rows=ids["recipe-list"].querySelectorAll(".recipe");
+ assert.equal(rows.find(r=>r.dataset.recipeId===String(one.id)).querySelectorAll(".guild-mark")[0].textContent,"");
+ ids["guild-filter"].click();
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe")[0].dataset.recipeId,"19788");
+});
+test("old catalogue without recommendations is still usable",async()=>{
+ const ids=await boot(guild(actual));
+ ids["guild-filter"].click();
+ assert.match(allText(ids["recipe-list"]),/No matching guild recommendations/);
+});

@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "professions": {
+    "Enchanting": [
+      {
+        "id": 1249058,
+        "name": "Enchant Necklace - Healing Power"
+      },
+      {
+        "id": 1249057,
+        "name": "Enchant Necklace - Spell Power"
+      },
+      {
+        "id": 1249019,
+        "name": "Enchant Necklace - Strength"
+      },
+      {
+        "id": 20023,
+        "name": "Enchant Boots - Greater Agility"
+      },
+      {
+        "id": 1328948,
+        "name": "Enchant Boots - Speed"
+      },
+      {
+        "id": 1220624,
+        "name": "Enchant Bracer - Greater Spellpower"
+      },
+      {
+        "id": 23802,
+        "name": "Enchant Bracer - Healing Power"
+      },
+      {
+        "id": 23801,
+        "name": "Enchant Bracer - Mana Regeneration"
+      },
+      {
+        "id": 1248599,
+        "name": "Enchant Bracer - Superior Agility"
+      },
+      {
+        "id": 20011,
+        "name": "Enchant Bracer - Superior Stamina"
+      },
+      {
+        "id": 20025,
+        "name": "Enchant Chest - Greater Stats"
+      },
+      {
+        "id": 20012,
+        "name": "Enchant Gloves - Greater Agility"
+      },
+      {
+        "id": 1248640,
+        "name": "Enchant Gloves - Superior Strength"
+      },
+      {
+        "id": 1213626,
+        "name": "Enchant Gloves - Arcane Power"
+      },
+      {
+        "id": 1213622,
+        "name": "Enchant Gloves - Holy Power"
+      },
+      {
+        "id": 1248645,
+        "name": "Enchant Gloves - Natural Power"
+      },
+      {
+        "id": 1248636,
+        "name": "Enchant 2H Weapon - Mighty Healing Power"
+      },
+      {
+        "id": 1248607,
+        "name": "Enchant 2H Weapon - Mighty Spell Power"
+      },
+      {
+        "id": 1219580,
+        "name": "Enchant 2H Weapon - Spellblasting"
+      },
+      {
+        "id": 13898,
+        "name": "Enchant Weapon - Fiery Weapon"
+      },
+      {
+        "id": 20031,
+        "name": "Enchant Weapon - Superior Striking"
+      },
+      {
+        "id": 25128,
+        "name": "Wizard Oil"
+      }
+    ],
+    "Engineering": [
+      {
+        "id": 12760,
+        "name": "Goblin Sapper Charge"
+      },
+      {
+        "id": 23070,
+        "name": "Dense Dynamite"
+      },
+      {
+        "id": 19790,
+        "name": "Thorium Grenade"
+      },
+      {
+        "id": 19800,
+        "name": "Thorium Shells"
+      },
+      {
+        "id": 22704,
+        "name": "Field Repair Bot 74A"
+      },
+      {
+        "id": 19814,
+        "name": "Masterwork Target Dummy"
+      },
+      {
+        "id": 23078,
+        "name": "Goblin Jumper Cables XL"
+      }
+    ]
+  }
+}

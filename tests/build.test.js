@@ -64,3 +64,22 @@ test("multi-profession build limits output to validated and separate public reco
   assert.throws(()=>build(root,path.join(temp,"dist"),file),/Inconsistent API candidate timestamps/);
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+test("guild recommendations are validated owner configuration, not API or addon-supplied flags",()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),"numen-recommendation-"));
+ try{
+  build(root,temp);
+  const output=JSON.parse(fs.readFileSync(path.join(temp,"data","catalog.json"),"utf8"));
+  const {readRecommendations}=require("../scripts/build");
+  const owner=readRecommendations(root);
+  assert.deepEqual(output.recommendations,owner);
+  assert.ok(owner.professions.Enchanting.length>0&&owner.professions.Engineering.length>0);
+  assert.ok(output.characters.every(c=>c.recipes.every(r=>!Object.hasOwn(r,"recommended"))));
+  const syntheticRoot=path.join(temp,"synthetic");
+  fs.mkdirSync(path.join(syntheticRoot,"data"),{recursive:true});
+  const file=path.join(syntheticRoot,"data","guild-recommendations.json");
+  fs.writeFileSync(file,JSON.stringify({schema:1,professions:{Enchanting:[{id:7421,name:"Runed Copper Rod",secret:"not published"}]}}));
+  assert.deepEqual(readRecommendations(syntheticRoot).professions.Enchanting,[{id:7421,name:"Runed Copper Rod"}]);
+  fs.writeFileSync(file,JSON.stringify({schema:1,professions:{Enchanting:[{id:7421,name:"Runed Copper Rod"},{id:7421,name:"Duplicate"}]}}));
+  assert.throws(()=>readRecommendations(syntheticRoot),/duplicate guild recommendation/);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
