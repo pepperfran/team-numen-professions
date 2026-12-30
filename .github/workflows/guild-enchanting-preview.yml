@@ -1,0 +1,33 @@
+name: Preview automatic guild Enchanting (read-only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sync-enchanting.py'
+      - '.github/workflows/guild-enchanting-preview.yml'
+      - 'tests/test_sync_enchanting.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: enchanting-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run synchronization tests
+        run: python3 -m unittest discover -s tests -p test_sync_enchanting.py
+      - name: Read guild Enchanting from Blizzard
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python3 scripts/sync-enchanting.py --out "$RUNNER_TEMP/enchanting-preview.json"
+      - name: Validate candidate against website schema
+        run: |
+          node -e 'const fs=require("fs"),app=require("./app.js");const candidate=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/enchanting-preview.json"));const model=app.normalizeGuild(candidate);console.log("Validated "+model.characters.length+" characters and "+app.mergeRecipes(model.characters).length+" distinct recipes. No publication performed.")'

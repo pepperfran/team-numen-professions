@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+"""Read only public Blizzard Forever professions; emit one validated candidate.
+No guild roster, access tokens, raw API payloads or account data are published."""
+import argparse
+import base64
+import csv
+import io
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+REGION = "eu"
+GUILD = "Team nuMen"
+GUILD_SLUG = "team-numen"
+ANCHOR = "pepper-fran"
+BUILD = "1.60.1.71619"
+API = "https://eu.api.blizzard.com"
+MAPPING_URL = "https://wago.tools/db2/SkillLineAbility/csv?build=" + BUILD + "&format=csv"
+MAX_ROSTER = 2000
+WORKERS = 5
+
+class SyncError(Exception):
+    pass
+
+class APIStatus(SyncError):
+    def __init__(self, status, stage):
+        self.status = status
+        super().__init__(f"{stage}: HTTP {status}.")
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+def positive(value):
+    return type(value) is int and 0 < value <= 2147483647
+
+def nonnegative(value):
+    return type(value) is int and 0 <= value <= 10000
+
+def name(value):
+    if isinstance(value, dict):
+        value = value.get("en_US", value.get("en_GB", ""))
+    return value.strip() if isinstance(value, str) else ""
+
+def key(value):
+    return " ".join(unicodedata.normalize("NFKC", name(value)).casefold().split())
+
+def slug_ok(value):
+    return isinstance(value, str) and len(value) <= 100 and bool(re.fullmatch(r"[^\W\d_]+-[^\W\d_]+", value, re.UNICODE))
+
+def get_bytes(url, stage, *, headers=None, body=None, max_bytes=8_000_000, attempts=3):
+    request_headers = {"User-Agent": "Team-nuMen-Professions/1.0", "Accept": "application/json"}
+    request_headers.update(headers or {})
+    for attempt in range(attempts):
+        try:
+            opener = build_opener(NoRedirect())
+            with opener.open(Request(url, data=body, headers=request_headers), timeout=25) as response:
+                data = response.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise SyncError(stage + ": response exceeds size limit.")
+                return data
+        except HTTPError as exc:
+            status = exc.code
+            if (status == 429 or 500 <= status < 600) and attempt + 1 < attempts:
+                wait = exc.headers.get("Retry-After", "")
+                delay = min(30, max(2 ** attempt, int(wait))) if wait.isdigit() else 2 ** attempt
+                time.sleep(delay)
+                continue
+            raise APIStatus(status, stage) from None
+        except (URLError, TimeoutError, OSError):
+            if attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+                continue
+            raise SyncError(stage + ": network error or timeout.") from None
+    raise SyncError(stage + ": retry limit reached.")
+
+def json_payload(raw, stage):
+    try:
+        obj = json.loads(raw)
+    except (ValueError, UnicodeError):
+        raise SyncError(stage + ": malformed JSON.") from None
+    if not isinstance(obj, dict):
+        raise SyncError(stage + ": expected an object.")
+    return obj
+
+class Blizzard:
+    def __init__(self, client_id, secret):
+        if not client_id or not secret:
+            raise SyncError("Missing BLIZZARD_CLIENT_ID or BLIZZARD_CLIENT_SECRET.")
+        auth = base64.b64encode((client_id + ":" + secret).encode()).decode()
+        token = json_payload(get_bytes("https://oauth.battle.net/token", "OAuth",
+            headers={"Authorization": "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded"},
+            body=b"grant_type=client_credentials", max_bytes=65536), "OAuth").get("access_token")
+        if not isinstance(token, str) or not token or "\r" in token or "\n" in token:
+            raise SyncError("Missing access token in OAuth response.")
+        self._token = token
+
+    def get(self, endpoint, namespace="profile", stage="Blizzard API"):
+        url = API + endpoint + "?" + urlencode({"namespace": namespace + "-forever-" + REGION, "locale": "en_US"})
+        return json_payload(get_bytes(url, stage,
+            headers={"Authorization": "Bearer " + self._token}), stage)
+
+def parse_map(data):
+    try:
+        table = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+        if not table.fieldnames or table.fieldnames.count("ID") != 1 or table.fieldnames.count("Spell") != 1:
+            raise ValueError()
+        result = {}
+        seen = set()
+        for row in table:
+            if len(seen) > 100000 or None in row or not row["ID"].isdigit() or not row["Spell"].isdigit():
+                raise ValueError()
+            rid, sid = int(row["ID"]), int(row["Spell"])
+            if not positive(rid) or rid in seen:
+                raise ValueError()
+            seen.add(rid)
+            if positive(sid):
+                result[rid] = sid
+        if not result:
+            raise ValueError()
+        return result
+    except (ValueError, KeyError, TypeError, AttributeError, UnicodeError, csv.Error):
+        raise SyncError("Unsupported SkillLineAbility CSV; no ID mapping imported.") from None
+
+def fetch_mapping():
+    return parse_map(get_bytes(MAPPING_URL, "SkillLineAbility map",
+        headers={"Accept": "text/csv"}, max_bytes=20_000_000, attempts=2))
+
+def parse_roster(guild, roster):
+    if key(guild.get("name")) != key(GUILD):
+        raise SyncError("Guild identity did not match Team nuMen.")
+    members = roster.get("members")
+    if not isinstance(members, list) or not 1 <= len(members) <= MAX_ROSTER:
+        raise SyncError("Guild roster is missing, empty or exceeds size limit.")
+    seen = set()
+    parsed = []
+    for member in members:
+        c = member.get("character") if isinstance(member, dict) else None
+        if not isinstance(c, dict):
+            raise SyncError("Guild roster contains an invalid member.")
+        slug = c.get("slug")
+        first, last = name(c.get("name")), name(c.get("surname"))
+        if not slug_ok(slug) or not first or not last:
+            raise SyncError("Guild roster contains a missing or invalid character identity.")
+        slug = slug.casefold()
+        if slug in seen:
+            raise SyncError("Duplicate roster character.")
+        seen.add(slug)
+        full = first if key(first).endswith(" " + key(last)) else first + " " + last
+        if not full or len(full) > 100 or any(ord(x) < 32 or x in "<>" for x in full):
+            raise SyncError("Invalid public character name.")
+        parsed.append({"slug": slug, "character": full, "level": c.get("level")})
+    if ANCHOR not in seen:
+        raise SyncError("Verified roster does not contain Pepper Fran.")
+    return parsed
+
+def read_enchanting(payload):
+    if not isinstance(payload, dict):
+        raise SyncError("Unexpected profession response.")
+    groups = [payload.get("primaries", []), payload.get("secondaries", [])]
+    if any(not isinstance(g, list) for g in groups):
+        raise SyncError("Unsupported profession lists.")
+    # Both omitted is a valid no-professions response only if the profile ID is present.
+    if "primaries" not in payload and "secondaries" not in payload and not isinstance(payload.get("character"), dict):
+        raise SyncError("Incomplete profession response.")
+    professions = groups[0] + groups[1]
+    matches = [p for p in professions if isinstance(p, dict) and isinstance(p.get("profession"), dict) and
+        (p["profession"].get("id") == 333 or key(p["profession"].get("name")) == "enchanting")]
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise SyncError("Multiple Enchanting records.")
+    p = matches[0]
+    tiers = p.get("tiers")
+    if tiers is None or tiers == []:
+        tiers = [p]
+    if not isinstance(tiers, list) or len(tiers) > 20:
+        raise SyncError("Unsupported Enchanting tiers.")
+    skill, cap, recipes = 0, 0, {}
+    for tier in tiers:
+        if not isinstance(tier, dict):
+            raise SyncError("Invalid Enchanting tier.")
+        sk, mx = tier.get("skill_points", p.get("skill_points")), tier.get("max_skill_points", p.get("max_skill_points"))
+        if not nonnegative(sk) or not nonnegative(mx) or sk > mx:
+            raise SyncError("Incomplete Enchanting skill.")
+        skill, cap = max(skill, sk), max(cap, mx)
+        learned = tier.get("known_recipes")
+        if not isinstance(learned, list) or len(learned) > 3000:
+            raise SyncError("Missing or invalid known_recipes array.")
+        for recipe in learned:
+            if not isinstance(recipe, dict) or not positive(recipe.get("id")) or not name(recipe.get("name")):
+                raise SyncError("Invalid learned recipe.")
+            rid, label = recipe["id"], name(recipe["name"])
+            if rid in recipes and key(recipes[rid]) != key(label):
+                raise SyncError("Conflicting API recipe names.")
+            recipes[rid] = label
+    return {"skill": skill, "maxSkill": cap, "recipes": recipes}
+
+def unique_names(recipes):
+    groups = {}
+    for rid, label in recipes:
+        groups.setdefault(key(label), []).append(rid)
+    return {k: v[0] for k, v in groups.items() if k and len(v) == 1}
+
+def check_mapping(anchor, manual, mapping):
+    api = unique_names(anchor["recipes"].items())
+    addon = unique_names((int(r["id"]), r["name"]) for r in manual["recipes"])
+    common = set(api) & set(addon)
+    if len(common) < 10:
+        raise SyncError("Not enough overlapping Pepper Fran recipes to verify mapping.")
+    verified = sum(mapping.get(api[k]) == addon[k] for k in common)
+    conflict = sum(api[k] in mapping and mapping[api[k]] != addon[k] for k in common)
+    if conflict or verified != len(common):
+        raise SyncError(f"ID mapping validation failed: {verified}/{len(common)} exact matches; {conflict} mismatches.")
+    return verified
+
+def material_list(detail):
+    rows = detail.get("reagents")
+    if not isinstance(rows, list) or len(rows) > 100:
+        return None
+    result = []
+    for row in rows:
+        reagent = row.get("reagent") if isinstance(row, dict) else None
+        qty = row.get("quantity") if isinstance(row, dict) else None
+        if not isinstance(reagent, dict) or not positive(reagent.get("id")) or not positive(qty) or qty > 10000:
+            return None
+        result.append({"id": reagent["id"], "name": name(reagent.get("name")) or f"Item #{reagent['id']}", "quantity": qty, "alternatives": []})
+    return result
+
+def category_for(label):
+    l = label.casefold()
+    if "wand" in l or "staff" in l and not l.startswith("enchant"): return "Wands"
+    if l.startswith("runed ") and "rod" in l: return "Runed Enchanting Rods"
+    if "oil" in l: return "Wizard Oils"
+    if l.startswith("enchanted ") or "dust to" in l: return "Reagents"
+    if l.startswith("enchant "):
+        target = l.removeprefix("enchant ").split(" - ")[0]
+        labels = {"2h weapon":"Two-Handed Weapon Enchants","weapon":"Weapon Enchants","bracer":"Bracer Enchants","chest":"Chest Enchants","boots":"Boots Enchants","gloves":"Glove Enchants","shield":"Shield Enchants","cloak":"Cloak Enchants","off-hand":"Off-Hand Enchants","necklace":"Necklace Enchants","ring":"Ring Enchants"}
+        return labels.get(target, "Other")
+    return "Other"
+
+def manual_records(directory):
+    snapshots = []
+    for filename in sorted(directory.glob("*.json")):
+        try:
+            data = json.loads(filename.read_text(encoding="utf-8-sig"))
+            if data.get("schema") != 1 or data.get("profession") != "Enchanting" or not isinstance(data.get("recipes"), list):
+                raise ValueError()
+            snapshots.append(data)
+        except (ValueError, OSError, AttributeError):
+            raise SyncError("Invalid manual character export.") from None
+    if sum(key(c.get("character")) == "pepper fran" for c in snapshots) != 1:
+        raise SyncError("Pepper Fran manual comparison snapshot is required.")
+    return snapshots
+
+def build_catalogue(client, mapping, manuals):
+    guild = client.get("/data/wow/guild/" + GUILD_SLUG, stage="Guild summary")
+    roster = parse_roster(guild, client.get("/data/wow/guild/" + GUILD_SLUG + "/roster", stage="Guild roster"))
+    manual_anchor = next(c for c in manuals if key(c.get("character")) == "pepper fran")
+    anchor = read_enchanting(client.get("/profile/wow/character/" + ANCHOR + "/professions", stage="Anchor professions"))
+    if not anchor:
+        raise SyncError("Pepper Fran is not available as an enchanter.")
+    verified = check_mapping(anchor, manual_anchor, mapping)
+    # Manual knowledge is used as recipe metadata only, not as evidence another
+    # character knows a recipe. Never restore an unavailable profile via inference.
+    manual_meta = {}
+    for snap in sorted(manuals, key=lambda s: s.get("exportedAt", "")):
+        for r in snap["recipes"]:
+            if positive(r.get("id")) or (isinstance(r.get("id"), str) and r["id"].isdigit()):
+                sid = int(r["id"])
+                if not positive(sid):
+                    continue
+                prev = manual_meta.get(sid, {})
+                if r.get("reagents") is None and prev.get("reagents") is not None:
+                    r = {**r, "reagents":prev["reagents"]}
+                manual_meta[sid] = r
+
+    def read_member(member):
+        if member["slug"] == ANCHOR:
+            return ("ok", member, anchor)
+        if positive(member.get("level")) and member["level"] < 10:
+            return ("unavailable", member, None)
+        try:
+            payload = client.get("/profile/wow/character/" + quote(member["slug"], safe="-") + "/professions", stage="Member professions")
+        except APIStatus as err:
+            if err.status in (403, 404):
+                return ("unavailable", member, None)
+            raise
+        profile = payload.get("character")
+        if isinstance(profile, dict) and profile.get("slug") and key(profile["slug"]) != key(member["slug"]):
+            raise SyncError("Member profession profile identity mismatch.")
+        try:
+            ench = read_enchanting(payload)
+        except SyncError:
+            return ("incomplete", member, None)
+        return ("ok", member, ench)
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        read_results = list(pool.map(read_member, roster))
+    unavailable = sum(s == "unavailable" for s, _, _ in read_results)
+    incomplete = sum(s == "incomplete" for s, _, _ in read_results)
+    enchanters = [(m, e) for status,m,e in read_results if status == "ok" and e]
+    if not enchanters:
+        raise SyncError("No API-accessible enchanters; not replacing the current catalogue.")
+    if len(enchanters) > 200:
+        raise SyncError("More than 200 enchanters; increase catalogue capacity before publication.")
+
+    all_api_recipes = {}
+    unmapped = set()
+    spell_names = {}
+    for _, ench in enchanters:
+        for rid, label in ench["recipes"].items():
+            if rid not in mapping:
+                unmapped.add(rid)
+                continue
+            if rid in all_api_recipes and key(all_api_recipes[rid]) != key(label):
+                raise SyncError("Inconsistent recipe names across profiles.")
+            sid = mapping[rid]
+            if sid in spell_names and key(spell_names[sid]) != key(label):
+                raise SyncError("Multiple distinct recipe names map to the same Spell ID.")
+            spell_names[sid] = label
+            all_api_recipes[rid] = label
+
+    def metadata(entry):
+        rid, label = entry
+        sid = mapping[rid]
+        prev = manual_meta.get(sid, {})
+        try:
+            detail = client.get("/data/wow/recipe/" + str(rid), "static", "Recipe detail")
+        except APIStatus as err:
+            if err.status != 404:
+                raise
+            detail = {}
+        if detail and detail.get("id") != rid:
+            raise SyncError("Recipe detail ID does not match request.")
+        materials = material_list(detail)
+        used_fallback = materials is None and isinstance(prev.get("reagents"), list)
+        if used_fallback:
+            materials = prev["reagents"]
+        return rid, {"id": sid, "name": prev.get("name") or label,
+            "category": prev.get("sourceCategory") or prev.get("category") or category_for(label),
+            "description": prev.get("description", ""), "difficulty":None, "favorite":False,
+            "reagents":materials}, used_fallback
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        resolved = list(pool.map(metadata, sorted(all_api_recipes.items())))
+    by_recipe = {rid: record for rid, record, _ in resolved}
+    fallback = sum(f for _,_,f in resolved)
+    missing_materials = sum(r["reagents"] is None for r in by_recipe.values())
+    timestamp = now()
+    snapshots = []
+    for member, ench in enchanters:
+        by_spell = {}
+        for rid in ench["recipes"]:
+            record = by_recipe.get(rid)
+            if record:
+                sid = record["id"]
+                if sid in by_spell and by_spell[sid] != record:
+                    raise SyncError("Ambiguous duplicate Spell ID in one character.")
+                by_spell[sid] = record
+        if not by_spell:
+            continue
+        snapshots.append({"schema":1,"character":member["character"],"region":"EU","faction":"",
+            "profession":"Enchanting","source":"Blizzard API","exportedAt":timestamp,
+            "skill":ench["skill"],"maxSkill":ench["maxSkill"],"recipes":list(by_spell.values())})
+    if not snapshots or not any(key(c["character"])=="pepper fran" for c in snapshots):
+        raise SyncError("Missing anchor from final catalogue.")
+    stats = {"syncedAt":timestamp, "mappingBuild":BUILD, "verifiedMappingPairs":verified,
+        "rosterMembers":len(roster), "enchanters":len(snapshots),
+        "uniqueRecipes":len({r["id"] for c in snapshots for r in c["recipes"]}),
+        "unavailableProfiles":unavailable,"incompleteProfiles":incomplete,
+        "unmappedRecipeIds":len(unmapped),"unknownMaterialLists":missing_materials,
+        "manualMaterialFallbacks":fallback}
+    return {"schema":1,"guild":GUILD,"characters":snapshots,"sync":stats}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    client = Blizzard(os.environ.get("BLIZZARD_CLIENT_ID"),os.environ.get("BLIZZARD_CLIENT_SECRET"))
+    mapping = fetch_mapping()
+    manuals = manual_records(Path(__file__).resolve().parents[1] / "data" / "characters")
+    candidate = build_catalogue(client,mapping,manuals)
+    # No report includes private roster identities or raw payloads.
+    args.out.parent.mkdir(parents=True,exist_ok=True)
+    temp = args.out.with_suffix(".tmp")
+    temp.write_text(json.dumps(candidate, ensure_ascii=False, separators=(",",":"))+"\n",encoding="utf-8")
+    temp.replace(args.out)
+    stats = candidate["sync"]
+    report = "## Team nuMen Enchanting API synchronization\n\n| Check | Result |\n|---|---:|\n" + "\n".join(f"| {k} | {v} |" for k,v in stats.items()) + "\n"
+    print(report)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as file:
+            file.write(report)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SyncError as error:
+        print(str(error),file=sys.stderr)
+        sys.exit(1)
+    except Exception:
+        print("Unexpected synchronization failure; existing site will not be replaced.",file=sys.stderr)
+        sys.exit(1)
