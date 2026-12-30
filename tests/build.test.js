@@ -43,3 +43,24 @@ test("API candidate build publishes validated API characters, not manual snapsho
   assert.throws(()=>build(root,path.join(temp,"dist"),file),/Invalid API candidate/);
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+test("multi-profession build limits output to validated and separate public records",()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),"numen-multi-"));
+ try{
+  const c=readExports(path.join(root,"data","characters")).find(c=>c.character==="Pepper Fran");
+  const sync={syncedAt:c.exportedAt,unavailableProfiles:2,incompleteProfiles:0,unmappedRecipeIds:0,unknownMaterialLists:0,rawRoster:"private"};
+  const candidate={schema:2,guild:"Team nuMen",professions:[
+   {profession:"Enchanting",characters:[{...c,source:"Blizzard API"}],sync},
+   {profession:"Engineering",characters:[{...c,profession:"Engineering",source:"Blizzard API",rawAccount:"private",recipes:[{id:19788,name:"Dense Blasting Powder",category:"Components",reagents:[]}]}],sync}
+  ]};
+  const file=path.join(temp,"candidate.json");
+  fs.writeFileSync(file,JSON.stringify(candidate));build(root,path.join(temp,"dist"),file);
+  const output=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","catalog.json"),"utf8"));
+  assert.equal(output.schema,2);
+  assert.deepEqual(output.professions.map(p=>p.profession),["Enchanting","Engineering"]);
+  assert.equal(output.professions[1].characters[0].rawAccount,undefined);
+  assert.equal(output.professions[1].sync.rawRoster,undefined);
+  candidate.professions[1].sync={...sync,syncedAt:"2026-01-01T00:00:00Z"};
+  fs.writeFileSync(file,JSON.stringify(candidate));
+  assert.throws(()=>build(root,path.join(temp,"dist"),file),/Inconsistent API candidate timestamps/);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});

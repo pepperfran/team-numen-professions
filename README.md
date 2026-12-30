@@ -1,14 +1,16 @@
 # Team nuMen Professions
 
-A public, read-only guild enchanting directory for WoW Forever. It merges
-learned recipes across Team nuMen enchanters, with a character filter, crafter
-names, skill, materials, Wowhead links/icons and last update timestamps.
+A public, read-only guild profession directory for WoW Forever. Enchanting and
+Engineering are available as separate tabs, each with a merged recipe list,
+character filter, crafter names, skill, materials, Wowhead links/icons and last
+update timestamps.
 
-## Automatic Enchanting synchronization
+## Automatic profession synchronization
 
 GitHub Actions retrieves the EU Forever guild roster, reads the available
-members' profession profiles and enriches their known Enchanting recipes via
-the Blizzard API. It publishes only the validated Enchanting catalogue to
+members' profession profiles once and enriches their known Enchanting and
+Engineering recipes via the Blizzard API. It publishes only the validated
+profession catalogues to
 GitHub Pages, not the roster, raw responses, access tokens or account data.
 
 The workflow runs on pushes to main and every six hours (17 minutes past the
@@ -17,14 +19,16 @@ in Actions with mode `api`. Unavailable or incomplete profiles are omitted;
 the footer indicates coverage limitations and the time of the successful
 retrieval. Blizzard may itself update character profiles with a delay.
 An unexpected synchronization or build failure leaves the last successful
-site online. Other professions are not imported yet.
+site online. Only Enchanting and Engineering are imported at this stage. The
+Engineering navigation categories are inferred from English recipe names, not
+represented as authoritative in-game categories.
 
 Blizzard's recipe IDs are not Spell IDs. The synchronizer uses the pinned
 WoW Forever SkillLineAbility DB2 mapping (build 1.60.1.71619, via wago.tools),
 verified against the known Pepper Fran export on every run. Unmapped recipe
 IDs are counted and omitted rather than guessed. If a client patch changes
 the mapping, update the build in scripts/sync-enchanting.py and verify it using
-the read-only **Preview automatic guild Enchanting** workflow before publishing.
+the read-only **Preview automatic guild professions** workflow before publishing.
 The API supplies reagents where available; existing manually exported
 metadata may fill an absent reagent list for the same verified Spell ID.
 
@@ -36,8 +40,8 @@ remains available as a fallback. Open Enchanting and enter
 The owner can update the corresponding file in `data/characters/`.
 These snapshots are not automatically merged as evidence of who knows a
 recipe. To publish the manual snapshots instead, run the Pages workflow with
-mode `manual` explicitly. The next successful scheduled API run replaces
-that manual catalogue.
+mode `manual` explicitly. The manual fallback only contains Enchanting; the Engineering tab is disabled
+until the next successful API run replaces that manual catalogue.
 
 Members don't need GitHub accounts or repository write access. Nothing can be
 submitted or changed through the public website. All committed manual
@@ -60,6 +64,7 @@ API credentials are needed to test and build the manual catalogue.
 node --test tests/*.test.js
 python3 -m unittest discover -s tests -p test_sync_enchanting.py
 node scripts/build.js
+# In GitHub Actions: scripts/sync-enchanting.py --all-professions --out candidate.json
 python3 -m http.server 8000 --directory dist
 ```
 

@@ -86,7 +86,7 @@ test("search can find a member, recipe or reagent",()=>{
 test("invalid identity, duplicate character, malformed IDs and quantity are rejected",()=>{
  assert.throws(()=>normalizeGuild(guild(actual,{...actual,character:"fixture alpha"})),/Duplicate character/);
  assert.throws(()=>validateSnapshot({...actual,character:"<script>"}),/character/);
- assert.throws(()=>validateSnapshot({...actual,profession:"Alchemy"}),/Enchanting/);
+ assert.throws(()=>validateSnapshot({...actual,profession:"Alchemy"}),/Unsupported profession/);
  assert.throws(()=>validateSnapshot({...actual,exportedAt:null}),/timestamp/);
  assert.throws(()=>validateSnapshot({...actual,recipes:[one,one]}),/duplicate/);
  assert.throws(()=>validateSnapshot({...actual,recipes:[{...one,id:"javascript:alert(1)"}]}),/recipe/);
@@ -141,4 +141,55 @@ test("API sync footer and provider source are explicit, with coverage caveats",a
  const ids=await boot(input);
  assert.match(ids["sync-source"].textContent,/Blizzard API sync/);
  assert.match(ids["sync-note"].textContent,/3 unmapped recipe IDs/);
+});
+const engineering={...actual,profession:"Engineering",source:"Blizzard API",skill:300,maxSkill:300,recipes:[
+ {id:one.id,name:"Dense Dynamite",category:"Explosives",reagents:[{id:15992,name:"Dense Blasting Powder",quantity:2}]},
+ {id:19788,name:"Dense Blasting Powder",category:"Components",reagents:[{id:12365,name:"Dense Stone",quantity:2}]}
+]};
+const multi=()=>({schema:2,guild:"Team nuMen",professions:[
+ {profession:"Enchanting",characters:[actual,other]},
+ {profession:"Engineering",characters:[engineering]}
+]});
+test("multi-profession catalogue isolates identical character and recipe IDs",()=>{
+ const {normalizeCatalog}=require("../app.js");
+ const catalog=normalizeCatalog(multi());
+ assert.equal(catalog.Enchanting.characters.length,2);
+ assert.equal(catalog.Engineering.characters.length,1);
+ assert.equal(mergeRecipes(catalog.Engineering.characters)[0].category,"Components");
+ assert.ok(mergeRecipes(catalog.Engineering.characters).every(r=>r.profession==="Engineering"));
+ const input=multi();input.professions[1].characters=[actual];
+ assert.throws(()=>normalizeCatalog(input),/does not match/);
+ const dupe=multi();dupe.professions[1].profession="Enchanting";
+ assert.throws(()=>normalizeCatalog(dupe),/duplicate profession/);
+});
+test("profession tabs switch recipes, character labels, skill and scoped favorites",async()=>{
+ const ids=await boot(multi());
+ assert.equal(ids["engineering-tab"].disabled,false);
+ assert.equal(ids["enchanting-tab"].attrs["aria-pressed"],"true");
+ const enchant=ids["recipe-list"].querySelectorAll(".recipe").find(r=>r.dataset.recipeId===String(one.id));
+ enchant.click();ids.details.querySelectorAll(".fav-button")[0].click();
+ ids.search.value="dust";ids.search.events.input();
+ ids["engineering-tab"].click();
+ assert.equal(ids["engineering-tab"].attrs["aria-pressed"],"true");
+ assert.equal(ids["character-label"].textContent,"Engineer");
+ assert.equal(ids["search"].value,"");
+ assert.match(ids["guild-summary"].textContent,/1 engineer · 2 recipes/);
+ assert.equal(ids["profession-link"].textContent,"Engineering");
+ assert.equal(ids["character-filter"].children[0].textContent,"All engineers");
+ const recipe=ids["recipe-list"].querySelectorAll(".recipe").find(r=>r.dataset.recipeId===String(one.id));
+ recipe.click();
+ assert.match(allText(ids.details),/Dense Dynamite/);
+ assert.equal(ids.details.querySelectorAll(".fav-button")[0].textContent,"☆");
+ ids["character-filter"].value=ids["character-filter"].children[1].value;ids["character-filter"].events.change();
+ assert.equal(ids["skill-label"].textContent,"Engineering 300 / 300");
+ ids["enchanting-tab"].click();
+ assert.equal(ids["character-filter"].value,"");
+ const returnRecipe=ids["recipe-list"].querySelectorAll(".recipe").find(r=>r.dataset.recipeId===String(one.id));
+ returnRecipe.click();
+ assert.equal(ids.details.querySelectorAll(".fav-button")[0].textContent,"★");
+});
+test("legacy manual catalogue disables Engineering instead of inventing records",async()=>{
+ const ids=await boot(guild(actual));
+ assert.equal(ids["engineering-tab"].disabled,true);
+ assert.equal(ids["enchanting-tab"].attrs["aria-pressed"],"true");
 });

@@ -1,6 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const base={characters:[],recipes:[],exportedAt:null};
+const base={characters:[],recipes:[],exportedAt:null,sync:null};
+const professions={
+ Enchanting:{singular:"enchanter",plural:"enchanters",spell:7411,icon:"trade_engraving"},
+ Engineering:{singular:"engineer",plural:"engineers",spell:4036,icon:"trade_engineering"}
+};
+const professionNames=Object.keys(professions);
+const professionName=v=>professionNames.find(p=>p.toLowerCase()===clean(v).toLowerCase());
 const favKey="team-numen-professions-favorites-v1";
 const nameOf=v=>typeof v==="string"?v:typeof v?.en_US==="string"?v.en_US:typeof v?.en_GB==="string"?v.en_GB:(v&&typeof v==="object"?Object.values(v).find(x=>typeof x==="string")||"":"");
 const clean=v=>nameOf(v).replace(/\|c[0-9a-f]{8}|\|r/gi,"").replace(/\|H[^|]*\|h([^|]*)\|h/g,"$1").replace(/\|T[^|]*\|t/g,"").trim().slice(0,2000);
@@ -15,7 +21,8 @@ const idValue=v=>{const x=String(v??"");return /^\d+$/.test(x)&&Number.isSafeInt
 const bounded=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 function validateSnapshot(input){
  if(!input||typeof input!=="object"||Array.isArray(input)||input.schema!==1)throw new Error("Expected an addon export with schema 1.");
- if(clean(input.profession).toLowerCase()!=="enchanting")throw new Error("Only Enchanting exports are supported.");
+ const profession=professionName(input.profession);
+ if(!profession)throw new Error("Unsupported profession export.");
  if(typeof input.character!=="string"||!clean(input.character)||input.character.length>100||/[<>\u0000-\u001f]/.test(input.character))throw new Error("Missing or invalid character name.");
  const character=clean(input.character),region=clean(input.region).toUpperCase()||"EU";
  if(!["EU","US","KR","TW","CN"].includes(region))throw new Error("Invalid region.");
@@ -38,9 +45,9 @@ function validateSnapshot(input){
     return {id:Number(idValue(m.id)),name:clean(m.name)||"Item #"+idValue(m.id),quantity:m.quantity,alternatives:(m.alternatives||[]).map(clean).filter(Boolean)};
    });
   }
-  recipes.push({id,name,category:slotFor(name,raw.sourceCategory??raw.category),sourceCategory:clean(raw.sourceCategory??raw.category),description:clean(raw.description),difficulty:asCount(raw.difficulty),reagents,favorite:raw.favorite===true});
+  recipes.push({id,name,profession,category:profession==="Enchanting"?slotFor(name,raw.sourceCategory??raw.category):clean(raw.sourceCategory??raw.category)||"Other",sourceCategory:clean(raw.sourceCategory??raw.category),description:clean(raw.description),difficulty:asCount(raw.difficulty),reagents,favorite:raw.favorite===true});
  }
- return {schema:1,character,region,faction:clean(input.faction),profession:"Enchanting",source:input.source==="Blizzard API"?"Blizzard API":"WoW Forever addon",exportedAt,skill:input.skill,maxSkill:input.maxSkill,recipes};
+ return {schema:1,character,region,faction:clean(input.faction),profession,source:input.source==="Blizzard API"?"Blizzard API":"WoW Forever addon",exportedAt,skill:input.skill,maxSkill:input.maxSkill,recipes};
 }
 function memberKey(c){return c.region.toLowerCase()+"::"+c.character.normalize("NFKC").toLowerCase();}
 function normalizeSync(input){
@@ -53,15 +60,28 @@ function normalizeSync(input){
  }
  return result;
 }
-function normalizeGuild(input){
+function normalizeGuild(input,profession="Enchanting"){
+ if(!professionNames.includes(profession))throw new Error("Unsupported guild profession.");
  if(!input||input.schema!==1||!Array.isArray(input.characters)||input.characters.length>200)throw new Error("Invalid guild catalog.");
  const seen=new Set();
  const characters=input.characters.map(validateSnapshot).map(c=>{
+  if(c.profession!==profession)throw new Error("Character profession does not match catalogue.");
   const key=memberKey(c);
   if(seen.has(key))throw new Error("Duplicate character: "+c.character);
   seen.add(key);return {...c,key};
  }).sort((a,b)=>a.character.localeCompare(b.character,"en",{sensitivity:"base"}));
  return {characters,sync:normalizeSync(input.sync),exportedAt:characters.reduce((latest,c)=>!latest||c.exportedAt>latest?c.exportedAt:latest,null)};
+}
+function normalizeCatalog(input){
+ if(!input||typeof input!=="object")throw new Error("Invalid catalogue.");
+ if(input.schema===1)return {Enchanting:normalizeGuild(input)};
+ if(input.schema!==2||input.guild!=="Team nuMen"||!Array.isArray(input.professions)||input.professions.length!==professionNames.length)throw new Error("Invalid multi-profession catalogue.");
+ const result={};
+ for(const entry of input.professions){
+  if(!entry||!professionNames.includes(entry.profession)||Object.hasOwn(result,entry.profession))throw new Error("Invalid or duplicate profession.");
+  result[entry.profession]=normalizeGuild({schema:1,characters:entry.characters,sync:entry.sync},entry.profession);
+ }
+ return result;
 }
 // Same spell ID = same recipe. Preserve providers and select a known material
 // list, preferring the selected character or latest complete export.
@@ -91,6 +111,7 @@ function mergeRecipes(characters,selectedKey=""){
 // Keep meaningful game categories, while falling back to the equipment slot for
 // summaries without an in-game category name (for example, Blizzard profiles).
 function recipeGroup(r){
+ if(r.profession==="Engineering")return clean(r.sourceCategory)||clean(r.category)||"Other";
  const source=clean(r.sourceCategory);
  const generic=/^(enchanting|enchantments?|enchant|unknown|other|classic|recipes?)$/i;
  if(source&&!generic.test(source)&&source.toLowerCase()!==String(r.category).toLowerCase())return source;
@@ -116,7 +137,7 @@ function wowheadReference(kind,id){
 // Verified Wowhead icon names for the published Forever recipes and reagents.
 // The CDN image does not depend on the tooltip script discovering dynamic DOM nodes.
 const wowheadIcons={
- spell:{7411:"trade_engraving",1245320:"inv_elemental_mote_mana",7421:"inv_staff_goldfeathered_01",7428:"spell_holy_greaterheal",7418:"spell_holy_greaterheal",1245321:"inv_weapon_shortblade_09"},
+ spell:{4036:"trade_engineering",7411:"trade_engraving",1245320:"inv_elemental_mote_mana",7421:"inv_staff_goldfeathered_01",7428:"spell_holy_greaterheal",7418:"spell_holy_greaterheal",1245321:"inv_weapon_shortblade_09"},
  item:{10940:"inv_enchant_duststrange",6217:"inv_misc_flute_01",247786:"inv_elemental_mote_mana",10938:"inv_enchant_essencemagicsmall",4470:"inv_tradeskillitem_01"}
 };
 const knownItemNames={4470:"Simple Wood"};
@@ -147,9 +168,11 @@ async function wowheadIcon(kind,id,fetcher=globalThis.fetch){
  }
  return wowheadIconCache.get(key);
 }
-if(typeof module!=="undefined")module.exports={validateSnapshot,normalizeGuild,memberKey,mergeRecipes,slotFor,recipeGroup,groupRecipes,filterRecipes,wowheadReference,wowheadIconURL,wowheadIcon};
+if(typeof module!=="undefined")module.exports={validateSnapshot,normalizeGuild,normalizeCatalog,professions,memberKey,mergeRecipes,slotFor,recipeGroup,groupRecipes,filterRecipes,wowheadReference,wowheadIconURL,wowheadIcon};
 if(typeof document!=="undefined"){
-let data=base,failed=false,selected=null,qty=1,onlyFav=false,favs={},selectedMember="";
+let data=base,failed=false,selected=null,qty=1,onlyFav=false,favs={},selectedMember="",activeProfession="Enchanting",catalogues={};
+const terms=()=>professions[activeProfession];
+const crafterLabel=n=>n===1?terms().singular:terms().plural;
 const collapsed=new Set();
 let toastTimer;
 function loadJSON(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null;}}
@@ -200,7 +223,7 @@ function refreshWowhead(){
  }catch{} // A third-party service must never break the catalog.
 }
 $("wowhead-tooltips")?.addEventListener("load",refreshWowhead);
-function starKey(id){return "recipe::"+id;}
+function starKey(id){return (activeProfession==="Enchanting"?"recipe::":"engineering::recipe::")+id;}
 function isFav(r){return Object.hasOwn(favs,starKey(r.id))?favs[starKey(r.id)]===true:r.favorite===true;}
 function toggleFav(r){favs[starKey(r.id)]=!isFav(r);saveJSON(favKey,favs);render();}
 const exportDateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Vienna",year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"});
@@ -225,10 +248,10 @@ function status(){
  }
  const member=data.characters.find(c=>c.key===selectedMember);
  const allRecipeCount=mergeRecipes(data.characters).length;
- $("guild-summary").textContent=data.characters.length+" "+(data.characters.length===1?"enchanter":"enchanters")+" · "+allRecipeCount+" "+(allRecipeCount===1?"recipe":"recipes");
+ $("guild-summary").textContent=data.characters.length+" "+crafterLabel(data.characters.length)+" · "+allRecipeCount+" "+(allRecipeCount===1?"recipe":"recipes");
  $("skill-strip").hidden=!member;
  if(member){
-  $("skill-label").textContent="Enchanting "+member.skill+" / "+member.maxSkill;
+  $("skill-label").textContent=activeProfession+" "+member.skill+" / "+member.maxSkill;
   const p=member.maxSkill>0?Math.min(100,member.skill/member.maxSkill*100):0;
   $("skill-bar").style.width=p+"%";const bar=$("skill-bar").parentElement;bar.setAttribute("aria-valuemax",member.maxSkill||100);bar.setAttribute("aria-valuenow",member.skill);
  }
@@ -258,7 +281,7 @@ function renderList(){
    const row=document.createElement("div");row.setAttribute("role","listitem");
    const b=button("",()=>selectRecipe(r),"recipe"+(r.id===selected?" active":""));b.dataset.recipeId=r.id;b.setAttribute("aria-pressed",String(r.id===selected));
    const star=text("span",isFav(r)?"★":"","favorite-mark");star.setAttribute("aria-hidden","true");
-   const providerCount=text("span",String(r.providers.length),"provider-count");providerCount.setAttribute("aria-label",r.providers.length+" enchanters");
+   const providerCount=text("span",String(r.providers.length),"provider-count");providerCount.setAttribute("aria-label",r.providers.length+" "+crafterLabel(r.providers.length));
    b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);items.append(row);
   }
   group.append(header,items);list.append(group);
@@ -282,7 +305,7 @@ function renderDetails(){
  if(r.description)box.append(text("p",r.description,"detail-description"));
  box.append(text("div","","detail-divider"));
  const available=text("section","","available-from");
- const availableHeader=text("div","","detail-heading");availableHeader.append(text("h3","Available from"),text("small",r.providers.length+" "+(r.providers.length===1?"enchanter":"enchanters")));available.append(availableHeader);
+ const availableHeader=text("div","","detail-heading");availableHeader.append(text("h3","Available from"),text("small",r.providers.length+" "+crafterLabel(r.providers.length)));available.append(availableHeader);
  const providers=text("div","","providers");
  for(const p of r.providers){
   const row=text("div","","provider-row");
@@ -323,10 +346,32 @@ function changeMember(key){
 function populateMembers(){
  const select=$("character-filter");
  select.replaceChildren();
- const all=text("option","All enchanters");all.value="";select.append(all);
+ const all=text("option","All "+terms().plural);all.value="";select.append(all);
  for(const c of data.characters){const opt=text("option",c.character+" · "+c.skill+"/"+c.maxSkill);opt.value=c.key;select.append(opt);}
  select.value=selectedMember;
 }
+function changeProfession(profession){
+ if(!Object.hasOwn(catalogues,profession))return;
+ activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;collapsed.clear();
+ $("search").value="";
+ const guild=catalogues[profession];
+ data={...guild,recipes:mergeRecipes(guild.characters)};
+ for(const p of professionNames){
+  const button=$(p.toLowerCase()+"-tab");
+  button.disabled=!Object.hasOwn(catalogues,p);
+  button.setAttribute("aria-pressed",String(p===profession));
+ }
+ const ref=wowheadReference("spell",terms().spell);
+ const title=$("profession-link");title.textContent=profession;title.href=ref.url;title.setAttribute("data-wowhead",ref.query);
+ $("profession-icon").src=wowheadIconURL(terms().icon);
+ $("profession-icon").alt="";
+ $("character-label").textContent=terms().singular[0].toUpperCase()+terms().singular.slice(1);
+ $("skill-bar").parentElement.setAttribute("aria-label",profession+" skill");
+ $("workspace").setAttribute("aria-label",profession+" recipes");
+ document.title=profession+" · Team nuMen";
+ populateMembers();render();
+}
+for(const p of professionNames)$(p.toLowerCase()+"-tab").addEventListener("click",()=>changeProfession(p));
 $("character-filter").addEventListener("change",()=>changeMember($("character-filter").value));
 $("favorites-filter").addEventListener("click",()=>{onlyFav=!onlyFav;collapsed.clear();render();});
 $("search").addEventListener("input",()=>{collapsed.clear();renderList();renderDetails();});
@@ -336,8 +381,8 @@ async function init(){
  try{
   const response=await fetch("./data/catalog.json",{cache:"no-cache"});
   if(!response.ok)throw new Error("Snapshot unavailable");
-  const guild=normalizeGuild(await response.json());
-  data={...guild,recipes:mergeRecipes(guild.characters)};populateMembers();
+  catalogues=normalizeCatalog(await response.json());
+  changeProfession("Enchanting");
  }catch{failed=true;}
  render();
 }

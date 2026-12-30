@@ -84,5 +84,39 @@ class TestSync(unittest.TestCase):
         with self.assertRaises(sync.APIStatus):
             sync.build_catalogue(Broken(),{i:i+100 for i in range(1,12)},[manual()])
 
+    def test_multi_profession_requests_each_character_once_and_isolates_recipes(self):
+        class Multi(FakeClient):
+            def __init__(self):
+                self.calls=[]
+            def get(self,endpoint,namespace="profile",stage=""):
+                self.calls.append(endpoint)
+                result=super().get(endpoint,namespace,stage)
+                if endpoint.endswith("pepper-fran/professions") or endpoint.endswith("vex-rokari/professions"):
+                    result["primaries"].append({"profession":{"id":202,"name":"Engineering"},"tiers":[
+                        {"skill_points":225,"max_skill_points":300,"known_recipes":[{"id":21,"name":"Solid Blasting Powder"},{"id":22,"name":"Dense Dynamite"}]}
+                    ]})
+                return result
+        client=Multi()
+        result=sync.build_professions(client,{**{i:i+100 for i in range(1,12)},21:201,22:202},[manual()])
+        self.assertEqual(result["schema"],2)
+        ench,eng=result["professions"]
+        self.assertEqual(ench["profession"],"Enchanting")
+        self.assertEqual(eng["profession"],"Engineering")
+        self.assertEqual(eng["sync"]["uniqueRecipes"],2)
+        self.assertEqual(eng["sync"]["incompleteProfiles"],0)
+        self.assertEqual(ench["sync"]["incompleteProfiles"],1)
+        self.assertEqual(eng["sync"]["syncedAt"],ench["sync"]["syncedAt"])
+        self.assertEqual([x["character"] for x in eng["characters"]],["Pepper Fran","Vex Rokari"])
+        self.assertEqual(eng["characters"][0]["skill"],225)
+        self.assertEqual({r["category"] for r in eng["characters"][0]["recipes"]},{"Components","Explosives"})
+        self.assertEqual(set(r["id"] for r in eng["characters"][0]["recipes"]),{201,202})
+        self.assertEqual(client.calls.count("/profile/wow/character/pepper-fran/professions"),1)
+        self.assertEqual(client.calls.count("/profile/wow/character/vex-rokari/professions"),1)
+        self.assertEqual(client.calls.count("/data/wow/recipe/21"),1)
+    def test_engineering_empty_catalogue_is_not_inferred_from_manual_enchanting(self):
+        result=sync.build_professions(FakeClient(),{i:i+100 for i in range(1,12)},[manual()])
+        self.assertEqual(result["professions"][1]["characters"],[])
+        self.assertEqual(result["professions"][1]["sync"]["uniqueRecipes"],0)
+
 if __name__=="__main__":
     unittest.main()

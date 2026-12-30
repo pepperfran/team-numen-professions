@@ -7,23 +7,27 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Enchanting · Team nuMen</title>
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
   <script>const whTooltips = {colorLinks: false, iconSize: true, renameLinks: false};</script>
   <script id="wowhead-tooltips" async src="https://wow.zamimg.com/js/tooltips.js"></script>
-  <script defer src="app.js?v=2"></script>
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
-<main class="profession-book" aria-label="Team nuMen enchanting directory">
+<main class="profession-book" aria-label="Team nuMen profession directory">
   <header class="book-title">
     <div class="profession-label wowhead-entity">
-      <span class="book-mark icon-fallback" aria-hidden="true">✦</span>
-      <h1><a class="wowhead-link" href="https://www.wowhead.com/forever/spell=7411" data-wowhead="spell=7411&amp;domain=forever" data-wh-icon-size="small" target="_blank" rel="noopener noreferrer">Enchanting</a></h1>
+      <img id="profession-icon" class="profession-icon" src="https://wow.zamimg.com/images/wow/icons/medium/trade_engraving.jpg" width="30" height="30" alt="">
+      <h1><a id="profession-link" class="wowhead-link" href="https://www.wowhead.com/forever/spell=7411" data-wowhead="spell=7411&amp;domain=forever" data-wh-icon-size="small" target="_blank" rel="noopener noreferrer">Enchanting</a></h1>
     </div>
     <span class="guild-name">Team nuMen</span>
   </header>
+  <nav class="profession-tabs" aria-label="Profession">
+    <button id="enchanting-tab" class="profession-tab" type="button" aria-pressed="true"><img src="https://wow.zamimg.com/images/wow/icons/medium/trade_engraving.jpg" width="23" height="23" alt="">Enchanting</button>
+    <button id="engineering-tab" class="profession-tab" type="button" aria-pressed="false" disabled><img src="https://wow.zamimg.com/images/wow/icons/medium/trade_engineering.jpg" width="23" height="23" alt="">Engineering</button>
+  </nav>
   <div class="guild-toolbar">
     <label class="character-selector" for="character-filter">
-      <span>Enchanter</span>
+      <span id="character-label">Enchanter</span>
       <select id="character-filter"><option value="">All enchanters</option></select>
     </label>
     <span id="guild-summary" class="guild-summary" aria-live="polite">Loading recipes…</span>
@@ -33,10 +37,10 @@
       <div id="skill-bar"></div><span id="skill-label"></span>
     </div>
   </div>
-  <section class="workspace" aria-label="Enchanting recipes">
+  <section id="workspace" class="workspace" aria-label="Enchanting recipes">
     <aside class="recipes" aria-label="Known recipes">
       <div class="search-group">
-        <label class="sr-only" for="search">Search recipes, materials or enchanters</label>
+        <label class="sr-only" for="search">Search recipes, materials or crafters</label>
         <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search recipes…"></div>
         <button type="button" class="filter-button" id="favorites-filter" aria-pressed="false" title="Show favorites" aria-label="Show favorites only">☆</button>
       </div>
@@ -52,7 +56,7 @@
     </article>
   </section>
 </main>
-<footer>Team nuMen · Unofficial WoW Forever catalogue · Icons &amp; tooltips by <a href="https://www.wowhead.com/forever" target="_blank" rel="noopener noreferrer">Wowhead</a> · <a href="./downloads/ForeverEnchantExport.zip">Exporter addon</a> · <span id="last-updated">Last update: <span id="last-update-status">Loading…</span><time id="last-update-time" hidden></time><span id="sync-source"></span><span id="sync-note"></span></span></footer>
+<footer>Team nuMen · Unofficial WoW Forever catalogue · Icons &amp; tooltips by <a href="https://www.wowhead.com/forever" target="_blank" rel="noopener noreferrer">Wowhead</a> · <a href="./downloads/ForeverEnchantExport.zip">Enchanting exporter addon</a> · <span id="last-updated">Last update: <span id="last-update-status">Loading…</span><time id="last-update-time" hidden></time><span id="sync-source"></span><span id="sync-note"></span></span></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

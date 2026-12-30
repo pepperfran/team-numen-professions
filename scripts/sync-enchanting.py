@@ -27,6 +27,7 @@ API = "https://eu.api.blizzard.com"
 MAPPING_URL = "https://wago.tools/db2/SkillLineAbility/csv?build=" + BUILD + "&format=csv"
 MAX_ROSTER = 2000
 WORKERS = 5
+PROFESSIONS = {"Enchanting": 333, "Engineering": 202}
 
 class SyncError(Exception):
     pass
@@ -166,7 +167,9 @@ def parse_roster(guild, roster):
         raise SyncError("Verified roster does not contain Pepper Fran.")
     return parsed
 
-def read_enchanting(payload):
+def read_profession(payload, profession):
+    if profession not in PROFESSIONS:
+        raise SyncError("Unsupported profession.")
     if not isinstance(payload, dict):
         raise SyncError("Unexpected profession response.")
     groups = [payload.get("primaries", []), payload.get("secondaries", [])]
@@ -177,24 +180,24 @@ def read_enchanting(payload):
         raise SyncError("Incomplete profession response.")
     professions = groups[0] + groups[1]
     matches = [p for p in professions if isinstance(p, dict) and isinstance(p.get("profession"), dict) and
-        (p["profession"].get("id") == 333 or key(p["profession"].get("name")) == "enchanting")]
+        (p["profession"].get("id") == PROFESSIONS[profession] or key(p["profession"].get("name")) == key(profession))]
     if not matches:
         return None
     if len(matches) != 1:
-        raise SyncError("Multiple Enchanting records.")
+        raise SyncError("Multiple " + profession + " records.")
     p = matches[0]
     tiers = p.get("tiers")
     if tiers is None or tiers == []:
         tiers = [p]
     if not isinstance(tiers, list) or len(tiers) > 20:
-        raise SyncError("Unsupported Enchanting tiers.")
+        raise SyncError("Unsupported " + profession + " tiers.")
     skill, cap, recipes = 0, 0, {}
     for tier in tiers:
         if not isinstance(tier, dict):
-            raise SyncError("Invalid Enchanting tier.")
+            raise SyncError("Invalid " + profession + " tier.")
         sk, mx = tier.get("skill_points", p.get("skill_points")), tier.get("max_skill_points", p.get("max_skill_points"))
         if not nonnegative(sk) or not nonnegative(mx) or sk > mx:
-            raise SyncError("Incomplete Enchanting skill.")
+            raise SyncError("Incomplete " + profession + " skill.")
         skill, cap = max(skill, sk), max(cap, mx)
         learned = tier.get("known_recipes")
         if not isinstance(learned, list) or len(learned) > 3000:
@@ -207,6 +210,9 @@ def read_enchanting(payload):
                 raise SyncError("Conflicting API recipe names.")
             recipes[rid] = label
     return {"skill": skill, "maxSkill": cap, "recipes": recipes}
+
+def read_enchanting(payload):
+    return read_profession(payload, "Enchanting")
 
 def unique_names(recipes):
     groups = {}
@@ -239,8 +245,25 @@ def material_list(detail):
         result.append({"id": reagent["id"], "name": name(reagent.get("name")) or f"Item #{reagent['id']}", "quantity": qty, "alternatives": []})
     return result
 
-def category_for(label):
+def category_for(label, profession="Enchanting"):
     l = label.casefold()
+    if profession == "Engineering":
+        # Conservative browsing categories, not authoritative in-game categories.
+        patterns = [
+            (r"\b(bomb|bombs|dynamite|grenade|grenades|sapper|explosive|charge|rocket cluster|firework)\b", "Explosives"),
+            (r"\b(scope|scopes)\b", "Scopes"),
+            (r"\b(bullet|bullets|shot|shells|ammo|ammunition|cartridge)\b", "Ammunition"),
+            (r"\b(goggles|monocle|spectacles|shades|helmet|helm)\b", "Goggles & helmets"),
+            (r"\b(musket|rifle|blunderbuss|shotgun|gun|repeater|boomstick)\b", "Weapons"),
+            (r"\b(blasting powder|tube|tubes|casing|casings|frame|framework|trigger|trigger(s)?|gear|gears|spring|springs|wiring|fuse|barrel|modulator|power core|circuit|transformer|bolts|regulator|copper wire)\b", "Components"),
+            (r"\b(repair bot|repairbot|jumper cables|defibrillator)\b", "Utility devices"),
+            (r"\b(squirrel|dragonling|pet|mechanical chicken|mechanical yeti)\b", "Companions"),
+            (r"\b(net|net-o-matic|reflector|deflector|discombobulator|recombobulator|death ray|shrink ray|mind control|rocket boots|parachute|teleporter|transporter|target dummy|alarm-o-bot|battle chicken|mortar|remote|dispenser|generator|cloaking|invisibility|trinket|homing device|belt|poultryizer)\b", "Devices & equipment"),
+        ]
+        for pattern, category in patterns:
+            if re.search(pattern, l):
+                return category
+        return "Other"
     if "wand" in l or "staff" in l and not l.startswith("enchant"): return "Wands"
     if l.startswith("runed ") and "rod" in l: return "Runed Enchanting Rods"
     if "oil" in l: return "Wizard Oils"
@@ -265,18 +288,70 @@ def manual_records(directory):
         raise SyncError("Pepper Fran manual comparison snapshot is required.")
     return snapshots
 
-def build_catalogue(client, mapping, manuals):
+def build_professions(client, mapping, manuals, professions=("Enchanting", "Engineering")):
+    if "Enchanting" not in professions or len(set(professions)) != len(professions) or not all(p in PROFESSIONS for p in professions):
+        raise SyncError("Invalid profession selection.")
     guild = client.get("/data/wow/guild/" + GUILD_SLUG, stage="Guild summary")
     roster = parse_roster(guild, client.get("/data/wow/guild/" + GUILD_SLUG + "/roster", stage="Guild roster"))
     manual_anchor = next(c for c in manuals if key(c.get("character")) == "pepper fran")
-    anchor = read_enchanting(client.get("/profile/wow/character/" + ANCHOR + "/professions", stage="Anchor professions"))
+    anchor_payload = client.get("/profile/wow/character/" + ANCHOR + "/professions", stage="Anchor professions")
+    anchor = read_enchanting(anchor_payload)
     if not anchor:
         raise SyncError("Pepper Fran is not available as an enchanter.")
     verified = check_mapping(anchor, manual_anchor, mapping)
-    # Manual knowledge is used as recipe metadata only, not as evidence another
-    # character knows a recipe. Never restore an unavailable profile via inference.
+
+    def read_member(member):
+        if member["slug"] == ANCHOR:
+            payload = anchor_payload
+        elif positive(member.get("level")) and member["level"] < 10:
+            return ("unavailable", member, {})
+        else:
+            try:
+                payload = client.get("/profile/wow/character/" + quote(member["slug"], safe="-") + "/professions", stage="Member professions")
+            except APIStatus as err:
+                if err.status in (403, 404):
+                    return ("unavailable", member, {})
+                raise
+        profile = payload.get("character")
+        if isinstance(profile, dict) and profile.get("slug") and key(profile["slug"]) != key(member["slug"]):
+            raise SyncError("Member profession profile identity mismatch.")
+        records = {}
+        for profession in professions:
+            try:
+                records[profession] = ("ok", read_profession(payload, profession))
+            except SyncError:
+                records[profession] = ("incomplete", None)
+        return ("ok", member, records)
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        read_results = list(pool.map(read_member, roster))
+    unavailable = sum(s == "unavailable" for s, _, _ in read_results)
+    # A single profile request per member yields both professions. Never use
+    # a manual snapshot to infer knowledge by a private/unavailable character.
+    timestamp = now()
+    catalogs = []
+    for profession in professions:
+        incomplete = sum(s == "ok" and r[profession][0] == "incomplete" for s, _, r in read_results)
+        crafters = [(m, r[profession][1]) for s,m,r in read_results if s == "ok" and r[profession][0] == "ok" and r[profession][1]]
+        if profession == "Enchanting" and not crafters:
+            raise SyncError("No API-accessible enchanters; not replacing the current catalogue.")
+        if len(crafters) > 200:
+            raise SyncError("More than 200 crafters; increase catalogue capacity before publication.")
+        catalog = build_profession_catalogue(client,mapping,manuals,profession,crafters,
+            timestamp,unavailable,incomplete,len(roster),verified)
+        catalogs.append(catalog)
+    return {"schema":2, "guild":GUILD, "professions":catalogs}
+
+def build_catalogue(client, mapping, manuals):
+    # Backwards compatibility for the Enchanting-only importer.
+    catalog = build_professions(client, mapping, manuals, ("Enchanting",))["professions"][0]
+    return {"schema":1,"guild":GUILD,"characters":catalog["characters"],"sync":catalog["sync"]}
+
+def build_profession_catalogue(client,mapping,manuals,profession,crafters,timestamp,unavailable,incomplete,roster_count,verified):
     manual_meta = {}
     for snap in sorted(manuals, key=lambda s: s.get("exportedAt", "")):
+        if snap.get("profession") != profession:
+            continue
         for r in snap["recipes"]:
             if positive(r.get("id")) or (isinstance(r.get("id"), str) and r["id"].isdigit()):
                 sid = int(r["id"])
@@ -287,40 +362,10 @@ def build_catalogue(client, mapping, manuals):
                     r = {**r, "reagents":prev["reagents"]}
                 manual_meta[sid] = r
 
-    def read_member(member):
-        if member["slug"] == ANCHOR:
-            return ("ok", member, anchor)
-        if positive(member.get("level")) and member["level"] < 10:
-            return ("unavailable", member, None)
-        try:
-            payload = client.get("/profile/wow/character/" + quote(member["slug"], safe="-") + "/professions", stage="Member professions")
-        except APIStatus as err:
-            if err.status in (403, 404):
-                return ("unavailable", member, None)
-            raise
-        profile = payload.get("character")
-        if isinstance(profile, dict) and profile.get("slug") and key(profile["slug"]) != key(member["slug"]):
-            raise SyncError("Member profession profile identity mismatch.")
-        try:
-            ench = read_enchanting(payload)
-        except SyncError:
-            return ("incomplete", member, None)
-        return ("ok", member, ench)
-
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        read_results = list(pool.map(read_member, roster))
-    unavailable = sum(s == "unavailable" for s, _, _ in read_results)
-    incomplete = sum(s == "incomplete" for s, _, _ in read_results)
-    enchanters = [(m, e) for status,m,e in read_results if status == "ok" and e]
-    if not enchanters:
-        raise SyncError("No API-accessible enchanters; not replacing the current catalogue.")
-    if len(enchanters) > 200:
-        raise SyncError("More than 200 enchanters; increase catalogue capacity before publication.")
-
     all_api_recipes = {}
     unmapped = set()
     spell_names = {}
-    for _, ench in enchanters:
+    for _, ench in crafters:
         for rid, label in ench["recipes"].items():
             if rid not in mapping:
                 unmapped.add(rid)
@@ -350,7 +395,7 @@ def build_catalogue(client, mapping, manuals):
         if used_fallback:
             materials = prev["reagents"]
         return rid, {"id": sid, "name": prev.get("name") or label,
-            "category": prev.get("sourceCategory") or prev.get("category") or category_for(label),
+            "category": prev.get("sourceCategory") or prev.get("category") or category_for(label, profession),
             "description": prev.get("description", ""), "difficulty":None, "favorite":False,
             "reagents":materials}, used_fallback
 
@@ -359,9 +404,8 @@ def build_catalogue(client, mapping, manuals):
     by_recipe = {rid: record for rid, record, _ in resolved}
     fallback = sum(f for _,_,f in resolved)
     missing_materials = sum(r["reagents"] is None for r in by_recipe.values())
-    timestamp = now()
     snapshots = []
-    for member, ench in enchanters:
+    for member, ench in crafters:
         by_spell = {}
         for rid in ench["recipes"]:
             record = by_recipe.get(rid)
@@ -373,33 +417,40 @@ def build_catalogue(client, mapping, manuals):
         if not by_spell:
             continue
         snapshots.append({"schema":1,"character":member["character"],"region":"EU","faction":"",
-            "profession":"Enchanting","source":"Blizzard API","exportedAt":timestamp,
+            "profession":profession,"source":"Blizzard API","exportedAt":timestamp,
             "skill":ench["skill"],"maxSkill":ench["maxSkill"],"recipes":list(by_spell.values())})
-    if not snapshots or not any(key(c["character"])=="pepper fran" for c in snapshots):
+    if profession == "Enchanting" and (not snapshots or not any(key(c["character"])=="pepper fran" for c in snapshots)):
         raise SyncError("Missing anchor from final catalogue.")
+    if any(c["recipes"] for _,c in crafters) and not snapshots:
+        raise SyncError("No mapped recipe IDs for " + profession + ".")
     stats = {"syncedAt":timestamp, "mappingBuild":BUILD, "verifiedMappingPairs":verified,
-        "rosterMembers":len(roster), "enchanters":len(snapshots),
+        "rosterMembers":roster_count, "crafters":len(snapshots),
         "uniqueRecipes":len({r["id"] for c in snapshots for r in c["recipes"]}),
         "unavailableProfiles":unavailable,"incompleteProfiles":incomplete,
         "unmappedRecipeIds":len(unmapped),"unknownMaterialLists":missing_materials,
         "manualMaterialFallbacks":fallback}
-    return {"schema":1,"guild":GUILD,"characters":snapshots,"sync":stats}
+    if profession == "Enchanting":
+        stats["enchanters"] = len(snapshots)
+    return {"profession":profession,"characters":snapshots,"sync":stats}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--all-professions", action="store_true", help="Synchronize Enchanting and Engineering together.")
     args = parser.parse_args()
     client = Blizzard(os.environ.get("BLIZZARD_CLIENT_ID"),os.environ.get("BLIZZARD_CLIENT_SECRET"))
     mapping = fetch_mapping()
     manuals = manual_records(Path(__file__).resolve().parents[1] / "data" / "characters")
-    candidate = build_catalogue(client,mapping,manuals)
+    candidate = build_professions(client,mapping,manuals) if args.all_professions else build_catalogue(client,mapping,manuals)
     # No report includes private roster identities or raw payloads.
     args.out.parent.mkdir(parents=True,exist_ok=True)
     temp = args.out.with_suffix(".tmp")
     temp.write_text(json.dumps(candidate, ensure_ascii=False, separators=(",",":"))+"\n",encoding="utf-8")
     temp.replace(args.out)
-    stats = candidate["sync"]
-    report = "## Team nuMen Enchanting API synchronization\n\n| Check | Result |\n|---|---:|\n" + "\n".join(f"| {k} | {v} |" for k,v in stats.items()) + "\n"
+    catalogs = candidate.get("professions", [{"profession":"Enchanting","sync":candidate.get("sync")}])
+    report = "## Team nuMen professions API synchronization\n"
+    for catalog in catalogs:
+        report += "\n### " + catalog["profession"] + "\n\n| Check | Result |\n|---|---:|\n" + "\n".join(f"| {k} | {v} |" for k,v in catalog["sync"].items()) + "\n"
     print(report)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as file:
