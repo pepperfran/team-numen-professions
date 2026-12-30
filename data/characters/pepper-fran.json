@@ -1,0 +1,9 @@
+{
+"schema":1,"character":"Pepper Fran","region":"EU","faction":"Horde","profession":"Enchanting","source":"WoW Forever addon","exportedAt":"2026-12-30T08:01:07Z","skill":42,"maxSkill":75,
+"recipes":[
+{"id":1245320,"name":"Dust to Motes","category":"Reagents","description":"Divides 1 pile of Strange Dust into 3 Motes of Magic.","difficulty":3,"favorite":false,"reagents":[{"id":10940,"name":"Strange Dust","quantity":1,"alternatives":[]}]},
+{"id":7421,"name":"Runed Copper Rod","category":"Runed Enchanting Rods","description":"","difficulty":3,"favorite":false,"reagents":[{"id":6217,"name":"Copper Rod","quantity":1,"alternatives":[]},{"id":247786,"name":"Mote of Magic","quantity":1,"alternatives":[]}]},
+{"id":7428,"name":"Enchant Bracer - Minor Deflect","category":"Bracer Enchants","description":"Permanently enchant bracers so that the defense skill of the wearer is increased by 3.","difficulty":0,"favorite":false,"reagents":[{"id":10938,"name":"Lesser Magic Essence","quantity":1,"alternatives":[]}]},
+{"id":7418,"name":"Enchant Bracer - Inferior Stamina","category":"Bracer Enchants","description":"Permanently enchant bracers to increase the Stamina of the wearer by 2.","difficulty":3,"favorite":false,"reagents":[{"id":247786,"name":"Mote of Magic","quantity":1,"alternatives":[]}]},
+{"id":1245321,"name":"Novice's Practice Wand","category":"Wands","description":"Creates a lesser magic wand.","difficulty":3,"favorite":false,"reagents":[{"id":4470,"name":"Item #4470","quantity":1,"alternatives":[]},{"id":247786,"name":"Mote of Magic","quantity":1,"alternatives":[]}]}
+]}
