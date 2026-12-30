@@ -1,0 +1,2449 @@
+{
+  "schema": 1,
+  "character": "Shadox Vex",
+  "region": "EU",
+  "faction": "Horde",
+  "profession": "Enchanting",
+  "source": "Manual guild recipe list; recipe metadata cross-referenced with Pepper Fran's export and Wowhead Forever",
+  "exportedAt": "2026-12-30T15:22:55.427Z",
+  "skill": 300,
+  "maxSkill": 300,
+  "recipes": [
+    {
+      "id": 1230643,
+      "name": "Enchanted Lute",
+      "category": "Camping",
+      "description": "Craft an Enchanted Lute.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 4470,
+          "name": "Simple Wood",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 17181,
+      "name": "Enchanted Leather",
+      "category": "Reagents",
+      "description": "",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 8170,
+          "name": "Rugged Leather",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 16202,
+          "name": "Lesser Eternal Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 17180,
+      "name": "Enchanted Thorium",
+      "category": "Reagents",
+      "description": "",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 12359,
+          "name": "Thorium Bar",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1245320,
+      "name": "Dust to Motes",
+      "category": "Reagents",
+      "description": "Divides 1 pile of Strange Dust into 3 Motes of Magic.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20051,
+      "name": "Runed Arcanite Rod",
+      "category": "Runed Enchanting Rods",
+      "description": "Crafts a Runed Arcanite Rod.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16206,
+          "name": "Arcanite Rod",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 13926,
+          "name": "Golden Pearl",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 10,
+          "alternatives": []
+        },
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 14343,
+          "name": "Small Brilliant Shard",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13702,
+      "name": "Runed Truesilver Rod",
+      "category": "Runed Enchanting Rods",
+      "description": "",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11144,
+          "name": "Truesilver Rod",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7971,
+          "name": "Black Pearl",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11135,
+          "name": "Greater Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13628,
+      "name": "Runed Golden Rod",
+      "category": "Runed Enchanting Rods",
+      "description": "",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11128,
+          "name": "Golden Rod",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 5500,
+          "name": "Iridescent Pearl",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11082,
+          "name": "Greater Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7795,
+      "name": "Runed Silver Rod",
+      "category": "Runed Enchanting Rods",
+      "description": "",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 6338,
+          "name": "Silver Rod",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 1210,
+          "name": "Shadowgem",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7421,
+      "name": "Runed Copper Rod",
+      "category": "Runed Enchanting Rods",
+      "description": "",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 6217,
+          "name": "Copper Rod",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 247786,
+          "name": "Mote of Magic",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 25128,
+      "name": "Wizard Oil",
+      "category": "Wizard Oils",
+      "description": "Creates Wizard Oil.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 4625,
+          "name": "Firebloom",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 8925,
+          "name": "Crystal Vial",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 25125,
+      "name": "Minor Mana Oil",
+      "category": "Wizard Oils",
+      "description": "Temporary weapon oil: 5 mana per 5 seconds and up to +10 healing.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 17034,
+          "name": "Maple Seed",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 3372,
+          "name": "Leaded Vial",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 25124,
+      "name": "Minor Wizard Oil",
+      "category": "Wizard Oils",
+      "description": "Temporary weapon oil: up to +8 spell damage and healing.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 17034,
+          "name": "Maple Seed",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 3371,
+          "name": "Empty Vial",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20028,
+      "name": "Enchant Chest - Major Intellect",
+      "category": "Chest Enchants",
+      "description": "+10 Intellect on chest armor.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 14343,
+          "name": "Small Brilliant Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20026,
+      "name": "Enchant Chest - Major Stamina",
+      "category": "Chest Enchants",
+      "description": "+10 Stamina on chest armor.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 6,
+          "alternatives": []
+        },
+        {
+          "id": 14343,
+          "name": "Small Brilliant Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13941,
+      "name": "Enchant Chest - Stats",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to grant +3 to all stats.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13917,
+      "name": "Enchant Chest - Superior Intellect",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to give +8 Intellect.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13858,
+      "name": "Enchant Chest - Superior Stamina",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to grant +8 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13700,
+      "name": "Enchant Chest - Lesser Stats",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to grant +2 to all stats.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11135,
+          "name": "Greater Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11139,
+          "name": "Large Glowing Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13663,
+      "name": "Enchant Chest - Greater Intellect",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to give +6 Intellect.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13640,
+      "name": "Enchant Chest - Greater Stamina",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to give +6 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13626,
+      "name": "Enchant Chest - Minor Stats",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to grant +1 to all stats.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13607,
+      "name": "Enchant Chest - Intellect",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to increase the Intellect of the wearer by 4.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11082,
+          "name": "Greater Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13538,
+      "name": "Enchant Chest - Lesser Absorption",
+      "category": "Chest Enchants",
+      "description": "Enchant a piece of chest armor so it has a 5% chance per hit of giving you 25 points of damage absorption. Cannot occur more often than once every 5 sec.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7857,
+      "name": "Enchant Chest - Stamina",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor to increase the Stamina of the wearer by 4.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7748,
+      "name": "Enchant Chest - Lesser Stamina",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor so that it increases the Stamina of the wearer by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7426,
+      "name": "Enchant Chest - Minor Absorption",
+      "category": "Chest Enchants",
+      "description": "Enchant a piece of chest armor so it has a 2% chance per hit of giving you 10 points of damage absorption. Cannot occur more often than once every 5 sec.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7443,
+      "name": "Enchant Chest - Minor Intellect",
+      "category": "Chest Enchants",
+      "description": "+2 Intellect on chest armor.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7420,
+      "name": "Enchant Chest - Inferior Stamina",
+      "category": "Chest Enchants",
+      "description": "Permanently enchant a piece of chest armor so that it increases the Stamina of the wearer by 2.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1220624,
+      "name": "Enchant Bracer - Greater Spellpower",
+      "category": "Bracer Enchants",
+      "description": "+16 spell power on bracers.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 9,
+          "alternatives": []
+        },
+        {
+          "id": 12808,
+          "name": "Essence of Undeath",
+          "quantity": 12,
+          "alternatives": []
+        },
+        {
+          "id": 8831,
+          "name": "Purple Lotus",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 23802,
+      "name": "Enchant Bracer - Healing Power",
+      "category": "Bracer Enchants",
+      "description": "+24 healing and +8 spell damage on bracers.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 20,
+          "alternatives": []
+        },
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 12803,
+          "name": "Living Essence",
+          "quantity": 6,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20011,
+      "name": "Enchant Bracer - Superior Stamina",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to give +9 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 15,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1248599,
+      "name": "Enchant Bracer - Superior Agility",
+      "category": "Bracer Enchants",
+      "description": "+9 Agility on bracers.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 23801,
+      "name": "Enchant Bracer - Mana Regeneration",
+      "category": "Bracer Enchants",
+      "description": "+4 mana per 5 seconds on bracers.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 16,
+          "alternatives": []
+        },
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 7080,
+          "name": "Essence of Water",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13939,
+      "name": "Enchant Bracer - Greater Strength",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to give +7 Strength.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13822,
+      "name": "Enchant Bracer - Intellect",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to give +5 Intellect.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13661,
+      "name": "Enchant Bracer - Strength",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to give +5 Strength.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13648,
+      "name": "Enchant Bracer - Stamina",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to give +5 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13642,
+      "name": "Enchant Bracer - Spirit",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to give +5 Spirit.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13622,
+      "name": "Enchant Bracer - Lesser Intellect",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant a bracer so it increases the wearer's Intellect by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11082,
+          "name": "Greater Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13536,
+      "name": "Enchant Bracer - Lesser Strength",
+      "category": "Bracer Enchants",
+      "description": "Increases Strength on bracers.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13501,
+      "name": "Enchant Bracer - Lesser Stamina",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant a bracer so it increases the wearer's Stamina by 4.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7779,
+      "name": "Enchant Bracer - Minor Agility",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers so they increase the wearer's Agility by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7782,
+      "name": "Enchant Bracer - Minor Strength",
+      "category": "Bracer Enchants",
+      "description": "+3 Strength on bracers.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7457,
+      "name": "Enchant Bracer - Minor Stamina",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers so they increase the wearer's Stamina by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7428,
+      "name": "Enchant Bracer - Minor Deflect",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers so that the defense skill of the wearer is increased by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7418,
+      "name": "Enchant Bracer - Inferior Stamina",
+      "category": "Bracer Enchants",
+      "description": "Permanently enchant bracers to increase the Stamina of the wearer by 2.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 247786,
+          "name": "Mote of Magic",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20012,
+      "name": "Enchant Gloves - Greater Agility",
+      "category": "Glove Enchants",
+      "description": "+10 Agility on gloves.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16202,
+          "name": "Lesser Eternal Essence",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13948,
+      "name": "Enchant Gloves - Minor Haste",
+      "category": "Glove Enchants",
+      "description": "Permanently enchant gloves to grant a +1% attack and casting speed bonus.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 8153,
+          "name": "Wildvine",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13887,
+      "name": "Enchant Gloves - Strength",
+      "category": "Glove Enchants",
+      "description": "Permanently enchant gloves to grant +7 Strength.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13815,
+      "name": "Enchant Gloves - Agility",
+      "category": "Glove Enchants",
+      "description": "Permanently enchant gloves to grant +7 Agility.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20023,
+      "name": "Enchant Boots - Greater Agility",
+      "category": "Boots Enchants",
+      "description": "+7 Agility on boots.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 8,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20020,
+      "name": "Enchant Boots - Greater Stamina",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant boots to give +7 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 6,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1328948,
+      "name": "Enchant Boots - Speed",
+      "category": "Boots Enchants",
+      "description": "+8% movement speed on boots.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 8,
+          "alternatives": []
+        },
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 12361,
+          "name": "Blue Sapphire",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13935,
+      "name": "Enchant Boots - Agility",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant boots to give +5 Agility.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13890,
+      "name": "Enchant Boots - Minor Speed",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant boots to increase movement speed by 4%.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11177,
+          "name": "Small Radiant Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7909,
+          "name": "Aquamarine",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13836,
+      "name": "Enchant Boots - Stamina",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant boots to give +5 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13644,
+      "name": "Enchant Boots - Lesser Stamina",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant boots to give +4 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13637,
+      "name": "Enchant Boots - Lesser Agility",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant boots to give +4 Agility.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7863,
+      "name": "Enchant Boots - Minor Stamina",
+      "category": "Boots Enchants",
+      "description": "Permanently enchant a pair of boots so they increase the wearer's Stamina by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 4,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20035,
+      "name": "Enchant 2H Weapon - Major Spirit",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "+9 Spirit on a two-handed melee weapon.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 12,
+          "alternatives": []
+        },
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20036,
+      "name": "Enchant 2H Weapon - Major Intellect",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "+9 Intellect on a two-handed melee weapon.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 12,
+          "alternatives": []
+        },
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20030,
+      "name": "Enchant 2H Weapon - Superior Impact",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "+9 weapon damage on a two-handed melee weapon.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 10,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13937,
+      "name": "Enchant 2H Weapon - Greater Impact",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "Permanently enchant a two-handed melee weapon to do +7 damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1248510,
+      "name": "Enchant 2H Weapon - Lesser Agility",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "+15 Agility on a two-handed melee weapon.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11139,
+          "name": "Large Glowing Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13695,
+      "name": "Enchant 2H Weapon - Impact",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "Permanently enchant a Two-handed Melee Weapon to do 6 additional points of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11139,
+          "name": "Large Glowing Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13529,
+      "name": "Enchant 2H Weapon - Lesser Impact",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "Permanently enchant a Two-handed Melee Weapon to do 5 additional points of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13380,
+      "name": "Enchant 2H Weapon - Lesser Spirit",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "+5 Spirit on a two-handed melee weapon.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7745,
+      "name": "Enchant 2H Weapon - Minor Impact",
+      "category": "Two-Handed Weapon Enchants",
+      "description": "Permanently enchant a Two-Handed Melee Weapon to do 4 additional points of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10978,
+          "name": "Small Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13898,
+      "name": "Enchant Weapon - Fiery Weapon",
+      "category": "Weapon Enchants",
+      "description": "Melee weapon enchant with a chance to deal 40 Fire damage on hit.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11177,
+          "name": "Small Radiant Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 7078,
+          "name": "Essence of Fire",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13943,
+      "name": "Enchant Weapon - Greater Striking",
+      "category": "Weapon Enchants",
+      "description": "Permanently enchant a Melee Weapon to do 4 additional points of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13693,
+      "name": "Enchant Weapon - Striking",
+      "category": "Weapon Enchants",
+      "description": "Permanently enchant a Melee Weapon to do 3 additional points of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11135,
+          "name": "Greater Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11139,
+          "name": "Large Glowing Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13503,
+      "name": "Enchant Weapon - Lesser Striking",
+      "category": "Weapon Enchants",
+      "description": "Permanently enchant a Melee Weapon to do 2 additional points of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1248757,
+      "name": "Enchant Weapon - Insight",
+      "category": "Weapon Enchants",
+      "description": "Chance on spell cast to gain +100% Spirit for 10 seconds.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 10,
+          "alternatives": []
+        },
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 11082,
+          "name": "Greater Astral Essence",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 249391,
+          "name": "Pyrite",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 249399,
+          "name": "Frilled Lichen",
+          "quantity": 4,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1248805,
+      "name": "Enchant Weapon - Revelation",
+      "category": "Weapon Enchants",
+      "description": "Chance after a non-critical non-periodic spell to guarantee a critical strike on the next non-periodic spell.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 8,
+          "alternatives": []
+        },
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 6,
+          "alternatives": []
+        },
+        {
+          "id": 11082,
+          "name": "Greater Astral Essence",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 249409,
+          "name": "Cerulean Dye",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 249410,
+          "name": "Sulfuric Acid",
+          "quantity": 4,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7786,
+      "name": "Enchant Weapon - Minor Beastslayer",
+      "category": "Weapon Enchants",
+      "description": "+2 weapon damage against Beasts.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 10939,
+          "name": "Greater Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7788,
+      "name": "Enchant Weapon - Minor Striking",
+      "category": "Weapon Enchants",
+      "description": "Permanently enchant a Melee Weapon to do 1 additional point of damage.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10978,
+          "name": "Small Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13905,
+      "name": "Enchant Shield - Greater Spirit",
+      "category": "Shield Enchants",
+      "description": "Permanently enchant a shield to give +7 Spirit.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13659,
+      "name": "Enchant Shield - Spirit",
+      "category": "Shield Enchants",
+      "description": "Permanently enchant a shield to give 5 Spirit.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13631,
+      "name": "Enchant Shield - Lesser Stamina",
+      "category": "Shield Enchants",
+      "description": "Permanently enchant a shield to give 5 Stamina.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13485,
+      "name": "Enchant Shield - Lesser Spirit",
+      "category": "Shield Enchants",
+      "description": "Permanently enchant a shield to give 3 spirit.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13464,
+      "name": "Enchant Shield - Lesser Protection",
+      "category": "Shield Enchants",
+      "description": "+30 armor on a shield.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10978,
+          "name": "Small Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13378,
+      "name": "Enchant Shield - Minor Stamina",
+      "category": "Shield Enchants",
+      "description": "Permanently enchant a shield so that it increases the Stamina of the bearer by 3.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1219579,
+      "name": "Enchant Off-Hand - Wisdom",
+      "category": "Off-Hand Enchants",
+      "description": "+6 Intellect and +5 Spirit on an off-hand.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 14344,
+          "name": "Large Brilliant Shard",
+          "quantity": 6,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 18,
+          "alternatives": []
+        },
+        {
+          "id": 7082,
+          "name": "Essence of Air",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7080,
+          "name": "Essence of Water",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1249060,
+      "name": "Enchant Necklace - Deflection",
+      "category": "Necklace Enchants",
+      "description": "+5 defense skill on a necklace.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 8,
+          "alternatives": []
+        },
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 249409,
+          "name": "Cerulean Dye",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 249430,
+          "name": "Magenta Dye",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1249058,
+      "name": "Enchant Necklace - Healing Power",
+      "category": "Necklace Enchants",
+      "description": "+11 healing and +4 spell damage on a necklace.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 249391,
+          "name": "Pyrite",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 249424,
+          "name": "Rosecap",
+          "quantity": 4,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1249057,
+      "name": "Enchant Necklace - Spell Power",
+      "category": "Necklace Enchants",
+      "description": "+6 spell damage and healing on a necklace.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11175,
+          "name": "Greater Nether Essence",
+          "quantity": 5,
+          "alternatives": []
+        },
+        {
+          "id": 11178,
+          "name": "Large Radiant Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11176,
+          "name": "Dream Dust",
+          "quantity": 8,
+          "alternatives": []
+        },
+        {
+          "id": 249409,
+          "name": "Cerulean Dye",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 249430,
+          "name": "Magenta Dye",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1219587,
+      "name": "Enchant Cloak - Agility",
+      "category": "Cloak Enchants",
+      "description": "+5 Agility on a cloak.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16203,
+          "name": "Greater Eternal Essence",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 9,
+          "alternatives": []
+        },
+        {
+          "id": 7078,
+          "name": "Essence of Fire",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20015,
+      "name": "Enchant Cloak - Superior Defense",
+      "category": "Cloak Enchants",
+      "description": "+70 armor on a cloak.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16204,
+          "name": "Illusion Dust",
+          "quantity": 8,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 20014,
+      "name": "Enchant Cloak - Greater Resistance",
+      "category": "Cloak Enchants",
+      "description": "+5 to all resistances on a cloak.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 16202,
+          "name": "Lesser Eternal Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7077,
+          "name": "Heart of Fire",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7075,
+          "name": "Core of Earth",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7079,
+          "name": "Globe of Water",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7081,
+          "name": "Breath of Wind",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7972,
+          "name": "Ichor of Undeath",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13746,
+      "name": "Enchant Cloak - Greater Defense",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak to give 60 additional armor.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13794,
+      "name": "Enchant Cloak - Resistance",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak to give 3 to all resistances.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11174,
+          "name": "Lesser Nether Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13657,
+      "name": "Enchant Cloak - Fire Resistance",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak to give 12 Fire Resistance.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 7068,
+          "name": "Elemental Fire",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13635,
+      "name": "Enchant Cloak - Defense",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak to give 30 additional armor.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11138,
+          "name": "Small Glowing Shard",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11083,
+          "name": "Soul Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7861,
+      "name": "Enchant Cloak - Lesser Fire Resistance",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak so that it increases resistance to fire by 10.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 6371,
+          "name": "Fire Oil",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13421,
+      "name": "Enchant Cloak - Lesser Protection",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak to increase armor by 20.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 3,
+          "alternatives": []
+        },
+        {
+          "id": 10978,
+          "name": "Small Glimmering Shard",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 13419,
+      "name": "Enchant Cloak - Minor Agility",
+      "category": "Cloak Enchants",
+      "description": "+3 Agility on a cloak.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10998,
+          "name": "Lesser Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7771,
+      "name": "Enchant Cloak - Minor Protection",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak to increase armor by 10.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 7454,
+      "name": "Enchant Cloak - Minor Resistance",
+      "category": "Cloak Enchants",
+      "description": "Permanently enchant a cloak so that it increases the resistance to all schools of magic by 2.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1249107,
+      "name": "Frozen Heart of the Mountain",
+      "category": "Special Items",
+      "description": "Crafts a bind-on-pickup trinket.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11382,
+          "name": "Blood of the Mountain",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 12808,
+          "name": "Essence of Undeath",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 14343,
+          "name": "Small Brilliant Shard",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1248703,
+      "name": "Glimmering Staff",
+      "category": "Wands",
+      "description": "Crafts a two-handed staff.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11084,
+          "name": "Large Glimmering Shard",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 10978,
+          "name": "Small Glimmering Shard",
+          "quantity": 2,
+          "alternatives": []
+        },
+        {
+          "id": 11291,
+          "name": "Star Wood",
+          "quantity": 4,
+          "alternatives": []
+        },
+        {
+          "id": 11082,
+          "name": "Greater Astral Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10940,
+          "name": "Strange Dust",
+          "quantity": 5,
+          "alternatives": []
+        },
+        {
+          "id": 249391,
+          "name": "Pyrite",
+          "quantity": 3,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 14810,
+      "name": "Greater Mystic Wand",
+      "category": "Wands",
+      "description": "Creates a greater mystic wand.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11291,
+          "name": "Star Wood",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11137,
+          "name": "Vision Dust",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 14809,
+      "name": "Lesser Mystic Wand",
+      "category": "Wands",
+      "description": "Creates a lesser mystic wand.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 11291,
+          "name": "Star Wood",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 11134,
+          "name": "Lesser Mystic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 14807,
+      "name": "Greater Magic Wand",
+      "category": "Wands",
+      "description": "Creates a greater magic wand.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 4470,
+          "name": "Simple Wood",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 14293,
+      "name": "Lesser Magic Wand",
+      "category": "Wands",
+      "description": "Creates a lesser magic wand.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 4470,
+          "name": "Simple Wood",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 10938,
+          "name": "Lesser Magic Essence",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "id": 1245321,
+      "name": "Novice's Practice Wand",
+      "category": "Wands",
+      "description": "Creates a lesser magic wand.",
+      "difficulty": null,
+      "favorite": false,
+      "reagents": [
+        {
+          "id": 4470,
+          "name": "Simple Wood",
+          "quantity": 1,
+          "alternatives": []
+        },
+        {
+          "id": 247786,
+          "name": "Mote of Magic",
+          "quantity": 1,
+          "alternatives": []
+        }
+      ]
+    }
+  ]
+}
