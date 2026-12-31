@@ -331,7 +331,73 @@ def manual_records(directory):
         raise SyncError("Pepper Fran manual comparison snapshot is required.")
     return snapshots
 
-def build_professions(client, mapping, manuals, professions=None):
+def read_static_recipes(client, profession):
+    """Read the live static skill tiers; never infer obtainable status."""
+    pid = PROFESSIONS[profession]
+    path = "/data/wow/profession/" + str(pid)
+    meta = client.get(path, "static", "Profession reference: " + profession)
+    tiers = meta.get("skill_tiers")
+    if meta.get("id") != pid or not isinstance(tiers, list) or not 1 <= len(tiers) <= 20:
+        raise SyncError("Invalid static profession reference: " + profession + ".")
+    result = {}
+    seen_tiers = set()
+    for tier in tiers:
+        tid = tier.get("id") if isinstance(tier, dict) else None
+        if not positive(tid) or tid in seen_tiers:
+            raise SyncError("Invalid static skill tier: " + profession + ".")
+        seen_tiers.add(tid)
+        detail = client.get(path + "/skill-tier/" + str(tid), "static", "Skill tier: " + profession)
+        categories = detail.get("categories")
+        if detail.get("id") != tid or not isinstance(categories, list) or not 1 <= len(categories) <= 500:
+            raise SyncError("Invalid static recipe categories: " + profession + ".")
+        for cat in categories:
+            label = name(cat.get("name")) if isinstance(cat, dict) else ""
+            rows = cat.get("recipes") if isinstance(cat, dict) else None
+            if not label or not isinstance(rows, list) or len(rows) > 3000:
+                raise SyncError("Invalid static recipe category: " + profession + ".")
+            for row in rows:
+                rid = row.get("id") if isinstance(row, dict) else None
+                recipe = name(row.get("name")) if isinstance(row, dict) else ""
+                if not positive(rid) or not recipe:
+                    raise SyncError("Invalid static recipe: " + profession + ".")
+                if rid in result and key(result[rid][0]) != key(recipe):
+                    raise SyncError("Conflicting static recipe names: " + profession + ".")
+                result.setdefault(rid, (recipe, label))
+    if not 1 <= len(result) <= 5000:
+        raise SyncError("Empty or oversized static recipe catalogue: " + profession + ".")
+    return result
+
+def find_missing_recipes(static, known, mapping):
+    """Safely exclude known API IDs, known Spell IDs, internal/test recipes and ambiguous aliases."""
+    known_spells = {mapping[rid] for rid in known if rid in mapping}
+    known_names = {key(label) for label in known.values()}
+    candidates = {}
+    unmapped = set()
+    excluded = set()
+    for rid, (label, category) in static.items():
+        if rid in known or mapping.get(rid) in known_spells:
+            continue
+        if re.search(r"\b(dnt|nyi|test|deprecated|unused|placeholder|obsolete)\b", label + " " + category, re.I):
+            excluded.add(rid)
+            continue
+        if rid not in mapping:
+            unmapped.add(rid)
+            continue
+        if key(label) in known_names:
+            # Same display name with a different spell: ambiguous, not reliably missing.
+            excluded.add(rid)
+            continue
+        candidates.setdefault(mapping[rid], []).append((rid, label, category))
+    missing = {}
+    for sid, rows in candidates.items():
+        if len({key(row[1]) for row in rows}) != 1:
+            excluded.update(row[0] for row in rows)
+            continue
+        rid, label, category = min(rows)
+        missing[rid] = (label, category)
+    return missing, len(unmapped), len(excluded)
+
+def build_professions(client, mapping, manuals, professions=None, include_missing=False):
     professions = tuple(PROFESSIONS) if professions is None else tuple(professions)
     if "Enchanting" not in professions or len(set(professions)) != len(professions) or not all(p in PROFESSIONS for p in professions):
         raise SyncError("Invalid profession selection.")
@@ -402,7 +468,7 @@ def build_professions(client, mapping, manuals, professions=None):
         if len(crafters) > 200:
             raise SyncError("More than 200 crafters; increase catalogue capacity before publication.")
         catalog = build_profession_catalogue(client,mapping,manuals,profession,crafters,
-            timestamp,unavailable,incomplete,len(roster),verified)
+            timestamp,unavailable,incomplete,len(roster),verified,include_missing)
         catalogs.append(catalog)
     return {"schema":2, "guild":GUILD, "professions":catalogs}
 
@@ -411,7 +477,7 @@ def build_catalogue(client, mapping, manuals):
     catalog = build_professions(client, mapping, manuals, ("Enchanting",))["professions"][0]
     return {"schema":1,"guild":GUILD,"characters":catalog["characters"],"sync":catalog["sync"]}
 
-def build_profession_catalogue(client,mapping,manuals,profession,crafters,timestamp,unavailable,incomplete,roster_count,verified):
+def build_profession_catalogue(client,mapping,manuals,profession,crafters,timestamp,unavailable,incomplete,roster_count,verified,include_missing=False):
     manual_meta = {}
     for snap in sorted(manuals, key=lambda s: s.get("exportedAt", "")):
         if snap.get("profession") != profession:
@@ -491,7 +557,30 @@ def build_profession_catalogue(client,mapping,manuals,profession,crafters,timest
         "manualMaterialFallbacks":fallback}
     if profession == "Enchanting":
         stats["enchanters"] = len(snapshots)
-    return {"profession":profession,"characters":snapshots,"sync":stats}
+    catalog = {"profession":profession,"characters":snapshots,"sync":stats}
+    if include_missing:
+        if unavailable + incomplete >= roster_count:
+            raise SyncError("No complete profiles for missing-recipe comparison: " + profession + ".")
+        static = read_static_recipes(client, profession)
+        known = {rid: label for _, record in crafters for rid, label in record["recipes"].items()}
+        missing, static_unmapped, excluded = find_missing_recipes(static, known, mapping)
+        # Compare known recipe IDs with the static catalogue as a consistency check.
+        overlap = set(static) & set(known)
+        if known and not overlap:
+            raise SyncError("Static catalogue has no overlap with learned recipes: " + profession + ".")
+        print(f"{profession}: static catalogue {len(static)}, known overlap {len(overlap)}, missing candidates {len(missing)}; {static_unmapped} unmapped, {excluded} excluded.", flush=True)
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            missing_resolved = list(pool.map(metadata, sorted((rid,label) for rid,(label,_) in missing.items())))
+        missing_rows = []
+        for rid, record, _ in missing_resolved:
+            label, category = missing[rid]
+            missing_rows.append({**record, "name": label, "category": category})
+        catalog["missingRecipes"] = missing_rows
+        stats.update({"staticRecipes":len(static), "staticKnownOverlap":len(overlap),
+            "missingRecipes":len(missing_rows), "missingUnmappedRecipeIds":static_unmapped,
+            "missingExcludedRecipeIds":excluded,
+            "missingUnknownMaterialLists":sum(r["reagents"] is None for r in missing_rows)})
+    return catalog
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -501,7 +590,7 @@ def main():
     client = Blizzard(os.environ.get("BLIZZARD_CLIENT_ID"),os.environ.get("BLIZZARD_CLIENT_SECRET"))
     mapping = fetch_mapping()
     manuals = manual_records(Path(__file__).resolve().parents[1] / "data" / "characters")
-    candidate = build_professions(client,mapping,manuals) if args.all_professions else build_catalogue(client,mapping,manuals)
+    candidate = build_professions(client,mapping,manuals,include_missing=True) if args.all_professions else build_catalogue(client,mapping,manuals)
     # No report includes private roster identities or raw payloads.
     args.out.parent.mkdir(parents=True,exist_ok=True)
     temp = args.out.with_suffix(".tmp")

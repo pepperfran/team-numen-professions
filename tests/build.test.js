@@ -53,14 +53,25 @@ test("multi-profession build limits output to validated and separate public reco
    {profession:"Engineering",characters:[{...c,profession:"Engineering",source:"Blizzard API",rawAccount:"private",recipes:[{id:19788,name:"Dense Blasting Powder",category:"Components",reagents:[]}]}],sync},
    ...["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"].map(profession=>({profession,characters:[],sync}))
   ]};
+  for(const entry of candidate.professions){
+   entry.missingRecipes=entry.profession==="Engineering"?[{id:123456,name:"Missing gadget",category:"Other",reagents:[],privateExtra:"not public"}]:[];
+   entry.sync={...sync,staticRecipes:1000,staticKnownOverlap:0,missingRecipes:entry.missingRecipes.length,missingUnmappedRecipeIds:0,missingExcludedRecipeIds:0,missingUnknownMaterialLists:0};
+  }
   const file=path.join(temp,"candidate.json");
   fs.writeFileSync(file,JSON.stringify(candidate));build(root,path.join(temp,"dist"),file);
   const output=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","catalog.json"),"utf8"));
   assert.equal(output.schema,2);
+  assert.equal(output.professions[1].missingRecipes[0].name,"Missing gadget");
+  assert.equal(output.professions[1].missingRecipes[0].providers,undefined);
+  assert.equal(output.professions[1].missingRecipes[0].privateExtra,undefined);
+  delete candidate.professions[0].missingRecipes;
+  fs.writeFileSync(file,JSON.stringify(candidate));
+  assert.throws(()=>build(root,path.join(temp,"dist"),file),/missing static recipe catalogues/);
+  candidate.professions[0].missingRecipes=[];
   assert.deepEqual(output.professions.map(p=>p.profession),["Enchanting","Engineering","Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]);
   assert.equal(output.professions[1].characters[0].rawAccount,undefined);
   assert.equal(output.professions[1].sync.rawRoster,undefined);
-  candidate.professions[1].sync={...sync,syncedAt:"2026-01-01T00:00:00Z"};
+  candidate.professions[1].sync={...candidate.professions[1].sync,syncedAt:"2026-01-01T00:00:00Z"};
   fs.writeFileSync(file,JSON.stringify(candidate));
   assert.throws(()=>build(root,path.join(temp,"dist"),file),/Inconsistent API candidate timestamps/);
  }finally{fs.rmSync(temp,{recursive:true,force:true});}

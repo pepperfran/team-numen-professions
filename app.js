@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const base={characters:[],recipes:[],exportedAt:null,sync:null};
+const base={characters:[],recipes:[],missingRecipes:null,exportedAt:null,sync:null};
 const professions={
  Enchanting:{singular:"enchanter",plural:"enchanters",spell:7411,icon:"trade_engraving"},
  Engineering:{singular:"engineer",plural:"engineers",spell:4036,icon:"trade_engineering"},
@@ -35,8 +35,13 @@ function validateSnapshot(input){
  const exportedAt=typeof input.exportedAt==="string"&&Number.isFinite(Date.parse(input.exportedAt))?new Date(input.exportedAt).toISOString():null;
  if(!exportedAt)throw new Error("Missing or invalid export timestamp.");
  if(!bounded(input.skill,10000)||!bounded(input.maxSkill,10000)||input.skill>input.maxSkill)throw new Error("Invalid profession skill.");
+ const recipes=normalizeRecipes(input.recipes,profession);
+ return {schema:1,character,region,faction:clean(input.faction),profession,source:input.source==="Blizzard API"?"Blizzard API":"WoW Forever addon",exportedAt,skill:input.skill,maxSkill:input.maxSkill,recipes};
+}
+function normalizeRecipes(rawRecipes,profession){
+ if(!Array.isArray(rawRecipes)||rawRecipes.length>5000)throw new Error("Invalid recipe list.");
  const seen=new Set(),recipes=[];
- for(const raw of input.recipes){
+ for(const raw of rawRecipes){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new Error("Invalid recipe.");
   const id=idValue(raw.id),name=clean(raw.name);
   if(!id||!name||raw.learned===false||seen.has(id))throw new Error("Invalid or duplicate learned recipe.");
@@ -52,7 +57,7 @@ function validateSnapshot(input){
   }
   recipes.push({id,name,profession,category:profession==="Enchanting"?slotFor(name,raw.sourceCategory??raw.category):clean(raw.sourceCategory??raw.category)||"Other",sourceCategory:clean(raw.sourceCategory??raw.category),description:clean(raw.description),difficulty:asCount(raw.difficulty),reagents,favorite:raw.favorite===true});
  }
- return {schema:1,character,region,faction:clean(input.faction),profession,source:input.source==="Blizzard API"?"Blizzard API":"WoW Forever addon",exportedAt,skill:input.skill,maxSkill:input.maxSkill,recipes};
+ return recipes;
 }
 function memberKey(c){return c.region.toLowerCase()+"::"+c.character.normalize("NFKC").toLowerCase();}
 function normalizeSync(input){
@@ -62,6 +67,12 @@ function normalizeSync(input){
  for(const field of ["unavailableProfiles","incompleteProfiles","unmappedRecipeIds","unknownMaterialLists"]){
   if(!bounded(input[field],100000))throw new Error("Invalid synchronization count.");
   result[field]=input[field];
+ }
+ for(const field of ["staticRecipes","staticKnownOverlap","missingRecipes","missingUnmappedRecipeIds","missingExcludedRecipeIds","missingUnknownMaterialLists"]){
+  if(input[field]!==undefined){
+   if(!bounded(input[field],100000))throw new Error("Invalid static catalogue count.");
+   result[field]=input[field];
+  }
  }
  return result;
 }
@@ -75,7 +86,18 @@ function normalizeGuild(input,profession="Enchanting"){
   if(seen.has(key))throw new Error("Duplicate character: "+c.character);
   seen.add(key);return {...c,key};
  }).sort((a,b)=>a.character.localeCompare(b.character,"en",{sensitivity:"base"}));
- return {characters,sync:normalizeSync(input.sync),exportedAt:characters.reduce((latest,c)=>!latest||c.exportedAt>latest?c.exportedAt:latest,null)};
+ const sync=normalizeSync(input.sync);
+ let missingRecipes=null;
+ if(input.missingRecipes!==undefined){
+  if(!sync||!Array.isArray(input.missingRecipes))throw new Error("Missing recipes require synchronized static data.");
+  const knownIds=new Set(characters.flatMap(c=>c.recipes.map(r=>r.id)));
+  missingRecipes=normalizeRecipes(input.missingRecipes,profession).map(r=>{
+   if(knownIds.has(r.id))throw new Error("Missing recipe overlaps with known recipe.");
+   return {...r,missing:true,providers:[],materialConflict:false,favorite:false};
+  }).sort((a,b)=>recipeGroup(a).localeCompare(recipeGroup(b),"en")||a.name.localeCompare(b.name,"en"));
+  if(sync.missingRecipes!==missingRecipes.length||!bounded(sync.staticRecipes,5000)||!sync.staticRecipes||!bounded(sync.staticKnownOverlap,sync.staticRecipes)||sync.staticKnownOverlap+missingRecipes.length>sync.staticRecipes||sync.missingUnknownMaterialLists!==missingRecipes.filter(r=>r.reagents===null).length)throw new Error("Inconsistent missing recipe counts.");
+ }
+ return {characters,missingRecipes,sync,exportedAt:characters.reduce((latest,c)=>!latest||c.exportedAt>latest?c.exportedAt:latest,null)};
 }
 function normalizeCatalog(input){
  if(!input||typeof input!=="object")throw new Error("Invalid catalogue.");
@@ -84,7 +106,7 @@ function normalizeCatalog(input){
  const result={};
  for(const entry of input.professions){
   if(!entry||!professionNames.includes(entry.profession)||Object.hasOwn(result,entry.profession))throw new Error("Invalid or duplicate profession.");
-  result[entry.profession]=normalizeGuild({schema:1,characters:entry.characters,sync:entry.sync},entry.profession);
+  result[entry.profession]=normalizeGuild({schema:1,characters:entry.characters,sync:entry.sync,missingRecipes:entry.missingRecipes},entry.profession);
  }
  if(!Object.hasOwn(result,"Enchanting")||!Object.hasOwn(result,"Engineering"))throw new Error("Missing required profession.");
  return result;
@@ -176,7 +198,7 @@ async function wowheadIcon(kind,id,fetcher=globalThis.fetch){
 }
 if(typeof module!=="undefined")module.exports={validateSnapshot,normalizeGuild,normalizeCatalog,professions,memberKey,mergeRecipes,slotFor,recipeGroup,groupRecipes,filterRecipes,wowheadReference,wowheadIconURL,wowheadIcon};
 if(typeof document!=="undefined"){
-let data=base,failed=false,selected=null,qty=1,onlyFav=false,favs={},selectedMember="",activeProfession="Enchanting",catalogues={};
+let data=base,failed=false,selected=null,qty=1,onlyFav=false,missingOnly=false,favs={},selectedMember="",activeProfession="Enchanting",catalogues={};
 const terms=()=>professions[activeProfession];
 const crafterLabel=n=>n===1?terms().singular:terms().plural;
 const collapsed=new Set();
@@ -244,7 +266,9 @@ function status(){
  if(data.sync?.unavailableProfiles)notices.push(data.sync.unavailableProfiles+" profiles unavailable");
  if(data.sync?.incompleteProfiles)notices.push(data.sync.incompleteProfiles+" incomplete profiles");
  if(data.sync?.unmappedRecipeIds)notices.push(data.sync.unmappedRecipeIds+" unmapped recipe IDs");
- if(data.sync?.unknownMaterialLists)notices.push(data.sync.unknownMaterialLists+" unknown material lists");
+ if(!missingOnly&&data.sync?.unknownMaterialLists)notices.push(data.sync.unknownMaterialLists+" unknown material lists");
+ if(missingOnly&&data.sync?.missingUnmappedRecipeIds)notices.push(data.sync.missingUnmappedRecipeIds+" unmapped static recipe IDs");
+ if(missingOnly&&data.sync?.missingUnknownMaterialLists)notices.push(data.sync.missingUnknownMaterialLists+" unknown material lists");
  syncNote.textContent=notices.length?" · "+notices.join(" · "):"";
  if(timestamp){
   stamp.setAttribute("datetime",timestamp);
@@ -254,7 +278,12 @@ function status(){
  }
  const member=data.characters.find(c=>c.key===selectedMember);
  const allRecipeCount=mergeRecipes(data.characters).length;
- $("guild-summary").textContent=data.characters.length+" "+crafterLabel(data.characters.length)+" · "+allRecipeCount+" "+(allRecipeCount===1?"recipe":"recipes");
+ $("guild-summary").textContent=missingOnly?data.missingRecipes.length+" missing "+(data.missingRecipes.length===1?"recipe":"recipes"):data.characters.length+" "+crafterLabel(data.characters.length)+" · "+allRecipeCount+" "+(allRecipeCount===1?"recipe":"recipes");
+ const missingFilter=$("missing-filter");
+ missingFilter.disabled=data.missingRecipes===null;
+ missingFilter.setAttribute("aria-pressed",String(missingOnly));
+ missingFilter.title=data.missingRecipes===null?"Missing recipe catalogue unavailable":missingOnly?"Show known recipes":"Show guild-wide missing recipes";
+ $("character-filter").disabled=missingOnly;
  $("skill-strip").hidden=!member;
  if(member){
   $("skill-label").textContent=activeProfession+" "+member.skill+" / "+member.maxSkill;
@@ -263,7 +292,8 @@ function status(){
  }
  const fav=$("favorites-filter");fav.textContent=onlyFav?"★":"☆";fav.title=onlyFav?"Show all recipes":"Show favorites only";fav.setAttribute("aria-label",fav.title);fav.setAttribute("aria-pressed",String(onlyFav));
 }
-function filtered(){return filterRecipes(data.recipes,$("search").value,isFav,onlyFav);}
+function visibleRecipes(){return missingOnly?(data.missingRecipes||[]):data.recipes;}
+function filtered(){return filterRecipes(visibleRecipes(),$("search").value,isFav,onlyFav);}
 function selectRecipe(r){
  selected=r.id;qty=1;
  for(const el of $("recipe-list").querySelectorAll(".recipe")){const active=el.dataset.recipeId===selected;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));}
@@ -273,7 +303,7 @@ function selectRecipe(r){
 function renderList(){
  const rs=filtered();if(!rs.some(r=>r.id===selected)){selected=rs[0]?.id??null;qty=1;}
  const list=$("recipe-list");list.replaceChildren();
- if(!rs.length){list.append(text("p",failed?"Could not load recipes.":data.recipes.length?(onlyFav?"No matching favorites.":"No matching recipes."):"No recipes published yet.","empty-list"));return;}
+ if(!rs.length){list.append(text("p",failed?"Could not load recipes.":visibleRecipes().length?(onlyFav?"No matching favorites.":"No matching recipes."):(missingOnly?"No missing recipes found.":"No recipes published yet."),"empty-list"));return;}
  groupRecipes(rs).forEach(({label,recipes},i)=>{
   const group=text("section","","recipe-group");
   const items=text("div","","group-items");items.id="recipe-group-"+i;items.setAttribute("role","list");
@@ -285,7 +315,7 @@ function renderList(){
   header.append(text("span",label),arrow);header.setAttribute("aria-expanded",String(!collapsed.has(label)));header.setAttribute("aria-controls",items.id);items.hidden=collapsed.has(label);
   for(const r of recipes){
    const row=document.createElement("div");row.setAttribute("role","listitem");
-   const b=button("",()=>selectRecipe(r),"recipe"+(r.id===selected?" active":""));b.dataset.recipeId=r.id;b.setAttribute("aria-pressed",String(r.id===selected));
+   const b=button("",()=>selectRecipe(r),"recipe"+(r.missing?" missing":"")+(r.id===selected?" active":""));b.dataset.recipeId=r.id;b.setAttribute("aria-pressed",String(r.id===selected));
    const star=text("span",isFav(r)?"★":"","favorite-mark");star.setAttribute("aria-hidden","true");
    const providerCount=text("span",String(r.providers.length),"provider-count");providerCount.setAttribute("aria-label",r.providers.length+" "+crafterLabel(r.providers.length));
    b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);items.append(row);
@@ -296,10 +326,10 @@ function renderList(){
 const boundedQty=v=>Math.max(1,Math.min(999,Math.round(Number(v)||1)));
 async function copyValue(v){try{await navigator.clipboard.writeText(v);toast("Copied to clipboard.");}catch{const t=document.createElement("textarea");t.value=v;document.body.append(t);t.select();try{if(!document.execCommand("copy"))throw Error();toast("Copied to clipboard.");}catch{toast("Copy failed.");}t.remove();}}
 function renderDetails(){
- const r=data.recipes.find(x=>x.id===selected),box=$("details");box.replaceChildren();
+ const r=visibleRecipes().find(x=>x.id===selected),box=$("details");box.replaceChildren();
  if(!r){
   const empty=text("div","","empty-detail");
-  empty.append(text("span","✧","empty-icon"),text("h2",failed?"Catalog unavailable":data.recipes.length?"Select a recipe":"No recipes published yet"));
+  empty.append(text("span","✧","empty-icon"),text("h2",failed?"Catalog unavailable":visibleRecipes().length?"Select a recipe":missingOnly?"No missing recipes found":"No recipes published yet"));
   box.append(empty);return;
  }
  const top=text("div","","details-top");
@@ -319,6 +349,11 @@ function renderDetails(){
   name.setAttribute("aria-label","Show recipes by "+p.character);
   const meta=text("span",p.skill+" / "+p.maxSkill+" · "+(p.source==="Blizzard API"?"API · ":"")+exportDateFormat.format(new Date(p.exportedAt)),"provider-meta");
   row.append(name,meta);providers.append(row);
+ }
+ if(r.missing){
+  const limited=(data.sync?.unavailableProfiles||0)+(data.sync?.incompleteProfiles||0);
+  providers.append(text("p",limited?"No known crafter among accessible guild profiles. Some profiles are unavailable or incomplete.":"No known crafter in current guild profiles.","recipe-sub missing-notice"));
+  providers.append(text("p","Listed by Blizzard's recipe catalog; in-game obtainability is not verified.","recipe-sub"));
  }
  available.append(providers);box.append(available);
  if(r.materialConflict)box.append(text("p","Material quantities differ between exports. Showing "+r.materialSource+"’s snapshot.","recipe-sub conflict-note"));
@@ -344,6 +379,7 @@ function renderDetails(){
 }
 function render(){status();renderList();renderDetails();}
 function changeMember(key){
+ if(missingOnly)return;
  selectedMember=data.characters.some(c=>c.key===key)?key:"";
  $("character-filter").value=selectedMember;
  data={...data,recipes:mergeRecipes(data.characters,selectedMember)};
@@ -358,7 +394,7 @@ function populateMembers(){
 }
 function changeProfession(profession){
  if(!Object.hasOwn(catalogues,profession))return;
- activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;collapsed.clear();
+ activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;missingOnly=false;collapsed.clear();
  $("search").value="";
  const guild=catalogues[profession];
  data={...guild,recipes:mergeRecipes(guild.characters)};
@@ -398,6 +434,14 @@ for(const p of professionNames)$(p.toLowerCase()+"-tab").addEventListener("click
 });
 $("character-filter").addEventListener("change",()=>changeMember($("character-filter").value));
 $("favorites-filter").addEventListener("click",()=>{onlyFav=!onlyFav;collapsed.clear();render();});
+$("missing-filter").addEventListener("click",()=>{
+ if(data.missingRecipes===null)return;
+ missingOnly=!missingOnly;selectedMember="";selected=null;qty=1;onlyFav=false;collapsed.clear();
+ $("search").value="";
+ $("character-filter").value="";
+ data={...data,recipes:mergeRecipes(data.characters)};
+ render();
+});
 $("search").addEventListener("input",()=>{collapsed.clear();renderList();renderDetails();});
 async function init(){
  favs=Object.assign(Object.create(null),loadJSON(favKey)||{});

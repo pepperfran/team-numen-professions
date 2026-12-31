@@ -159,5 +159,56 @@ class TestSync(unittest.TestCase):
         self.assertEqual(result["professions"][0]["characters"],[])
         self.assertEqual(result["professions"][0]["sync"]["verifiedMappingPairs"],10)
 
+    def test_static_catalogue_reads_categories_and_excludes_aliases(self):
+        class Static(FakeClient):
+            def get(self,endpoint,namespace="profile",stage=""):
+                if endpoint=="/data/wow/profession/333":
+                    return {"id":333,"skill_tiers":[{"id":999}]}
+                if endpoint=="/data/wow/profession/333/skill-tier/999":
+                    return {"id":999,"categories":[{"name":"Weapon Enchants","recipes":[
+                        *recipes(11),{"id":12,"name":"New Enchant"},{"id":13,"name":"New Enchant"},
+                        {"id":14,"name":"Known alias"},{"id":15,"name":"[DNT] Test"},
+                        {"id":16,"name":"Unmapped"},{"id":17,"name":"Recipe 1"},
+                        {"id":18,"name":"Ambiguous A"},{"id":19,"name":"Ambiguous B"}]}]}
+                return super().get(endpoint,namespace,stage)
+        mapping={**{i:i+100 for i in range(1,13)},13:112,14:101,15:115,17:117,18:118,19:118}
+        result=sync.build_professions(Static(),mapping,[manual()],("Enchanting",),include_missing=True)["professions"][0]
+        self.assertEqual(result["sync"]["staticRecipes"],19)
+        self.assertEqual(result["sync"]["missingRecipes"],1)
+        self.assertEqual(result["sync"]["missingUnmappedRecipeIds"],1)
+        self.assertEqual(result["sync"]["missingExcludedRecipeIds"],4)
+        self.assertEqual(result["missingRecipes"][0]["id"],112)
+        self.assertEqual(result["missingRecipes"][0]["category"],"Weapon Enchants")
+        self.assertEqual(result["missingRecipes"][0]["reagents"][0]["id"],10940)
+        self.assertTrue(all(r["id"]!=112 for c in result["characters"] for r in c["recipes"]))
+        static=sync.read_static_recipes(Static(),"Enchanting")
+        missing,_,_=sync.find_missing_recipes(static,{r["id"]:r["name"] for r in recipes(11)}|{12:"New Enchant"},mapping)
+        self.assertEqual(missing,{})
+    def test_static_catalogue_missing_schema_fails_closed(self):
+        class Broken(FakeClient):
+            def get(self,endpoint,namespace="profile",stage=""):
+                if endpoint=="/data/wow/profession/333":
+                    return {"id":333,"skill_tiers":[]}
+                return super().get(endpoint,namespace,stage)
+        with self.assertRaisesRegex(sync.SyncError,"Invalid static profession reference"):
+            sync.build_professions(Broken(),{i:i+100 for i in range(1,12)},[manual()],("Enchanting",),include_missing=True)
+    def test_static_missing_catalogue_all_seven_professions(self):
+        class StaticAll(FakeClient):
+            def get(self,endpoint,namespace="profile",stage=""):
+                if endpoint.startswith("/data/wow/profession/"):
+                    if "/skill-tier/" not in endpoint:
+                        pid=int(endpoint.rsplit("/",1)[1])
+                        return {"id":pid,"skill_tiers":[{"id":pid+1000}]}
+                    pid=int(endpoint.split("/")[4]);tid=int(endpoint.rsplit("/",1)[1])
+                    rr=recipes(11) if pid==333 else []
+                    return {"id":tid,"categories":[{"name":"Other","recipes":[*rr,{"id":pid+1000,"name":"Missing Craft "+str(pid)}]}]}
+                return super().get(endpoint,namespace,stage)
+        mapping={**{i:i+100 for i in range(1,12)},**{pid+1000:pid+2000 for pid in sync.PROFESSIONS.values()}}
+        result=sync.build_professions(StaticAll(),mapping,[manual()],include_missing=True)
+        self.assertEqual(len(result["professions"]),7)
+        for catalog in result["professions"]:
+            self.assertEqual(catalog["sync"]["missingRecipes"],1)
+            self.assertEqual(len(catalog["missingRecipes"]),1)
+
 if __name__=="__main__":
     unittest.main()

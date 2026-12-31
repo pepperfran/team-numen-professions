@@ -15,6 +15,22 @@ Opening or refreshing a profession link selects that tab automatically;
 browser back and forward navigation also works. A URL without a recognized,
 available profession defaults to Enchanting.
 
+## Missing recipes
+
+The **Missing** filter in each profession switches from the known recipes to
+recipes listed by Blizzard's static profession/skill-tier API but not learned
+by any accessible guild profile. The character filter is disabled in this
+guild-wide view. Missing recipes have zero known providers and show the
+available reagent details. Recipe and material search, Wowhead links and
+local favorites still work. The next successful sync removes entries that
+have been learned by a guild crafter.
+
+Unmapped IDs, obvious internal/test recipes and ambiguous spell/name aliases
+are omitted rather than guessed. The static source is not proof that every
+listed recipe is currently obtainable; unavailable character profiles also
+mean that zero known providers is not proof of zero actual providers. There
+is no voting, request persistence or submission endpoint in this version.
+
 ## Automatic profession synchronization
 
 GitHub Actions retrieves the EU Forever guild roster, reads available

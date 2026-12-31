@@ -23,12 +23,13 @@ function readCandidate(file){
  if(!Array.isArray(entries)||!entries.every(entry=>entry&&entry.sync&&Array.isArray(entry.characters)&&entry.characters.every(c=>c&&c.source==="Blizzard API")))throw Error("Invalid API candidate.");
  const models=normalizeCatalog(input);
  if(input.schema===2&&Object.keys(models).length!==Object.keys(professions).length)throw Error("Production candidate is missing configured professions.");
+ if(input.schema===2&&Object.values(models).some(m=>m.missingRecipes===null))throw Error("Production candidate is missing static recipe catalogues.");
  const reference=models.Enchanting.sync?.syncedAt;
  if(!reference||!Object.values(models).every(m=>m.sync?.syncedAt===reference&&m.characters.every(c=>c.exportedAt===reference)))throw Error("Inconsistent API candidate timestamps.");
  return input.schema===2?{professions:models}:models.Enchanting;
 }
 function serialize(model){
- const entry=m=>({characters:m.characters.map(({key,...c})=>c),...(m.sync?{sync:m.sync}:{})});
+ const entry=m=>({characters:m.characters.map(({key,...c})=>c),...(m.sync?{sync:m.sync}:{}),...(m.missingRecipes!==null?{missingRecipes:m.missingRecipes.map(({missing,providers,materialConflict,...r})=>r)}:{})});
  if(model.professions)return {schema:2,guild:"Team nuMen",professions:Object.entries(model.professions).map(([profession,m])=>({profession,...entry(m)}))};
  return {schema:1,guild:"Team nuMen",...entry(model)};
 }
@@ -43,7 +44,7 @@ function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),cand
  const archive=path.join(out,"downloads","ForeverEnchantExport.zip");
  if(fs.existsSync(archive))fs.unlinkSync(archive);
  if(fs.existsSync(path.join(out,"downloads"))&&!fs.readdirSync(path.join(out,"downloads")).length)fs.rmdirSync(path.join(out,"downloads"));
- for(const [profession,m] of Object.entries(model.professions||{Enchanting:model}))console.log("Built "+profession+": "+m.characters.length+" crafter(s), "+mergeRecipes(m.characters).length+" distinct recipes.");
+ for(const [profession,m] of Object.entries(model.professions||{Enchanting:model}))console.log("Built "+profession+": "+m.characters.length+" crafter(s), "+mergeRecipes(m.characters).length+" distinct recipes"+(m.missingRecipes===null?".":", "+m.missingRecipes.length+" missing recipes."));
  return model;
 }
 if(require.main===module){

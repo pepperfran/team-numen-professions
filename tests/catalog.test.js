@@ -245,3 +245,59 @@ test("direct profession URLs, tab selection, and hash navigation",async()=>{
  const legacy=await boot(guild(actual),{},"#engineering");
  assert.equal(legacy["profession-link"].textContent,"Enchanting");
 });
+
+const missingRecipe={id:555555,name:"Missing Test Enchant",category:"Weapon Enchants",reagents:[{id:10940,name:"Strange Dust",quantity:2}]};
+function missingFixture(){
+ const input=multi();
+ const recipe={id:666666,name:"Missing Test Craft",category:"Food",reagents:[]};
+ for(const profession of ["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]){
+  input.professions.push({profession,characters:[{...actual,profession,recipes:[]}]});
+ }
+ for(const entry of input.professions){
+  entry.missingRecipes=entry.profession==="Enchanting"?[missingRecipe]:[recipe];
+  entry.sync={syncedAt:actual.exportedAt,unavailableProfiles:2,incompleteProfiles:0,unmappedRecipeIds:0,unknownMaterialLists:0,staticRecipes:100,staticKnownOverlap:3,missingRecipes:1,missingUnmappedRecipeIds:0,missingExcludedRecipeIds:0,missingUnknownMaterialLists:0};
+ }
+ return input;
+}
+test("missing recipes are guild-wide, separate from known recipes, and have real reagent details",async()=>{
+ const ids=await boot(missingFixture());
+ assert.equal(ids["missing-filter"].disabled,false);
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").some(r=>r.dataset.recipeId===String(missingRecipe.id)),false);
+ ids["character-filter"].value=ids["character-filter"].children[1].value;ids["character-filter"].events.change();
+ ids["missing-filter"].click();
+ assert.equal(ids["missing-filter"].attrs["aria-pressed"],"true");
+ assert.equal(ids["character-filter"].disabled,true);
+ assert.equal(ids["character-filter"].value,"");
+ assert.equal(ids["skill-strip"].hidden,true);
+ assert.match(ids["guild-summary"].textContent,/1 missing recipe/);
+ const rows=ids["recipe-list"].querySelectorAll(".recipe");
+ assert.equal(rows.length,1);assert.equal(rows[0].dataset.recipeId,String(missingRecipe.id));
+ assert.equal(rows[0].querySelectorAll(".provider-count")[0].textContent,"0");
+ assert.match(rows[0].className,/missing/);
+ assert.match(allText(ids.details),/No known crafter among accessible guild profiles/);
+ assert.match(allText(ids.details),/Strange Dust/);
+ assert.equal(ids.details.querySelectorAll(".provider-name").length,0);
+ ids.search.value="no match";ids.search.events.input();assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,0);
+ ids.search.value="";ids.search.events.input();assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ ids["missing-filter"].click();assert.equal(ids["character-filter"].disabled,false);assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,4);
+ ids["missing-filter"].click();ids["alchemy-tab"].click();assert.equal(ids["missing-filter"].attrs["aria-pressed"],"false");
+ ids["missing-filter"].click();assert.match(allText(ids.details),/Missing Test Craft/);
+});
+test("missing mode works for every profession and is disabled for legacy catalogues",async()=>{
+ const ids=await boot(missingFixture());
+ for(const skill of ["Enchanting","Engineering","Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]){
+  ids[skill.toLowerCase()+"-tab"].click();assert.equal(ids["missing-filter"].disabled,false);
+  ids["missing-filter"].click();assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+  ids["missing-filter"].click();
+ }
+ const legacy=await boot(multi());assert.equal(legacy["missing-filter"].disabled,true);
+});
+test("missing records cannot overlap learned recipes or contain invalid counts",()=>{
+ const {normalizeCatalog}=require("../app.js"),bad=missingFixture();
+ bad.professions[0].missingRecipes=[one];
+ assert.throws(()=>normalizeCatalog(bad),/overlaps with known recipe/);
+ const wrong=missingFixture();wrong.professions[0].sync.missingRecipes=2;
+ assert.throws(()=>normalizeCatalog(wrong),/Inconsistent missing recipe counts/);
+ const unknown=missingFixture();unknown.professions[0].missingRecipes=[{...missingRecipe,id:"javascript:alert(1)"}];
+ assert.throws(()=>normalizeCatalog(unknown),/Invalid or duplicate learned recipe/);
+});
