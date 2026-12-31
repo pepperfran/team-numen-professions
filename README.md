@@ -6,6 +6,15 @@ each have a separate tab with recipes, crafter names, skill, materials,
 Wowhead links/icons and last update timestamps. Gathering professions,
 Fishing and First Aid are excluded.
 
+## Shareable profession links
+
+Each tab updates the URL fragment (for example
+[Alchemy](https://pepperfran.github.io/team-numen-professions/#alchemy)
+or [Cooking](https://pepperfran.github.io/team-numen-professions/#cooking)).
+Opening or refreshing a profession link selects that tab automatically;
+browser back and forward navigation also works. A URL without a recognized,
+available profession defaults to Enchanting.
+
 ## Automatic profession synchronization
 
 GitHub Actions retrieves the EU Forever guild roster, reads available

@@ -377,7 +377,25 @@ function changeProfession(profession){
  document.title=profession+" · Team nuMen";
  populateMembers();render();
 }
-for(const p of professionNames)$(p.toLowerCase()+"-tab").addEventListener("click",()=>changeProfession(p));
+// Shareable profession URLs without server-side routing (GitHub Pages).
+// Only known, available professions are accepted. Unknown fragments fall back
+// to Enchanting, and hashchange also handles browser back/forward navigation.
+function professionFromURL(){
+ const slug=window.location.hash.slice(1).toLowerCase();
+ const requested=professionNames.find(p=>p.toLowerCase()===slug);
+ return requested&&Object.hasOwn(catalogues,requested)?requested:"Enchanting";
+}
+function selectProfessionFromURL(){
+ const p=professionFromURL();
+ if(p!==activeProfession)changeProfession(p);
+}
+window.addEventListener("hashchange",selectProfessionFromURL);
+for(const p of professionNames)$(p.toLowerCase()+"-tab").addEventListener("click",()=>{
+ if(!Object.hasOwn(catalogues,p))return;
+ if(activeProfession!==p)changeProfession(p);
+ const hash="#"+p.toLowerCase();
+ if(window.location.hash!==hash)window.location.hash=hash;
+});
 $("character-filter").addEventListener("change",()=>changeMember($("character-filter").value));
 $("favorites-filter").addEventListener("click",()=>{onlyFav=!onlyFav;collapsed.clear();render();});
 $("search").addEventListener("input",()=>{collapsed.clear();renderList();renderDetails();});
@@ -388,7 +406,7 @@ async function init(){
   const response=await fetch("./data/catalog.json",{cache:"no-cache"});
   if(!response.ok)throw new Error("Snapshot unavailable");
   catalogues=normalizeCatalog(await response.json());
-  changeProfession("Enchanting");
+  changeProfession(professionFromURL());
  }catch{failed=true;}
  render();
 }

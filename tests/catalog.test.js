@@ -19,14 +19,18 @@ class Element {
  scrollIntoView(){}
 }
 function allText(e){return [e.textContent,...e.children.map(allText)].join(" ");}
-async function boot(snapshot,metadata={}){
+async function boot(snapshot,metadata={},initialHash=""){
  const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
  elements["skill-bar"].parentElement=new Element();
  const stored=new Map();
  let refreshes=0;const requests=[];
- const sandbox={WH:{Tooltips:{refreshLinks:()=>{refreshes++;}}},document:{getElementById:id=>elements[id]??null,createElement:tag=>new Element(tag),body:new Element("body")},localStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},fetch:async url=>{requests.push(url);return {ok:true,json:async()=>url.startsWith('./')?snapshot:metadata[url]??{}}},matchMedia:()=>({matches:false}),navigator:{clipboard:{writeText:async()=>{}}},setTimeout,clearTimeout,console};
+ const events={};
+ let fragment=initialHash;
+ const location={get hash(){return fragment},set hash(value){fragment=value;events.hashchange?.();}};
+ const window={location,addEventListener:(event,fn)=>{events[event]=fn;}};
+ const sandbox={window,WH:{Tooltips:{refreshLinks:()=>{refreshes++;}}},document:{getElementById:id=>elements[id]??null,createElement:tag=>new Element(tag),body:new Element("body")},localStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},fetch:async url=>{requests.push(url);return {ok:true,json:async()=>url.startsWith('./')?snapshot:metadata[url]??{}}},matchMedia:()=>({matches:false}),navigator:{clipboard:{writeText:async()=>{}}},setTimeout,clearTimeout,console};
  vm.runInNewContext(js,sandbox);
- await new Promise(resolve=>setImmediate(resolve));elements.refreshCount=()=>refreshes;elements.requests=requests;return elements;
+ await new Promise(resolve=>setImmediate(resolve));elements.refreshCount=()=>refreshes;elements.requests=requests;elements.location=location;return elements;
 }
 
 const {validateSnapshot,normalizeGuild,mergeRecipes,filterRecipes,wowheadIconURL,wowheadReference}=require("../app.js");
@@ -212,4 +216,32 @@ test("all configured profession tabs switch independently and exclude non-crafti
  const invalid=multi();invalid.professions[1].profession="Mining";
  assert.throws(()=>require("../app.js").normalizeCatalog(invalid),/Invalid or duplicate profession/);
  assert.doesNotMatch(html,/ForeverEnchantExport|exporter addon/i);
+});
+
+test("direct profession URLs, tab selection, and hash navigation",async()=>{
+ const input=multi();
+ for(const profession of ["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]){
+  input.professions.push({profession,characters:[{...actual,profession,recipes:[]}]});
+ }
+ for(const profession of ["Enchanting","Engineering","Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"]){
+  const ids=await boot(input,{},"#"+profession.toLowerCase());
+  assert.equal(ids["profession-link"].textContent,profession);
+  assert.equal(ids[profession.toLowerCase()+"-tab"].attrs["aria-pressed"],"true");
+ }
+ const ids=await boot(input,{},"#cooking");
+ ids["engineering-tab"].click();
+ assert.equal(ids.location.hash,"#engineering");
+ assert.equal(ids["profession-link"].textContent,"Engineering");
+ ids.location.hash="#cooking"; // browser back / externally changed fragment
+ assert.equal(ids["profession-link"].textContent,"Cooking");
+ ids.location.hash="#engineering"; // browser forward
+ assert.equal(ids["profession-link"].textContent,"Engineering");
+ ids.location.hash="";
+ assert.equal(ids["profession-link"].textContent,"Enchanting");
+ ids.location.hash="#mining";
+ assert.equal(ids["profession-link"].textContent,"Enchanting");
+ const unknown=await boot(input,{},"#<script>");
+ assert.equal(unknown["profession-link"].textContent,"Enchanting");
+ const legacy=await boot(guild(actual),{},"#engineering");
+ assert.equal(legacy["profession-link"].textContent,"Enchanting");
 });
