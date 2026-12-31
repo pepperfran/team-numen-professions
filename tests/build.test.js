@@ -64,6 +64,11 @@ test("multi-profession build limits output to validated and separate public reco
   assert.equal(output.professions[1].missingRecipes[0].name,"Missing gadget");
   assert.equal(output.professions[1].missingRecipes[0].providers,undefined);
   assert.equal(output.professions[1].missingRecipes[0].privateExtra,undefined);
+  const allowlist=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","missing-vote-ids.json"),"utf8"));
+  assert.deepEqual(allowlist.professions.Engineering,["123456"]);
+  assert.deepEqual(allowlist.professions.Enchanting,[]);
+  assert.equal(Object.keys(allowlist.professions).length,7);
+  assert.equal(fs.existsSync(path.join(temp,"dist","voting.js")),true);
   delete candidate.professions[0].missingRecipes;
   fs.writeFileSync(file,JSON.stringify(candidate));
   assert.throws(()=>build(root,path.join(temp,"dist"),file),/missing static recipe catalogues/);

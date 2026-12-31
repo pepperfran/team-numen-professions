@@ -203,6 +203,49 @@ const terms=()=>professions[activeProfession];
 const crafterLabel=n=>n===1?terms().singular:terms().plural;
 const collapsed=new Set();
 let toastTimer;
+const voteAPI="https://team-numen-votes.nyktiqt.workers.dev";
+let voteClient=null, voteCounts=Object.create(null), votesReady=false, voteLoading=false, wantOnly=false;
+const votePending=new Set();
+const voteKey=r=>NumenVoting.key(r.profession,r.id);
+const voteInfo=r=>voteCounts[voteKey(r)]||{count:0,voted:false};
+function votingStatus(){
+ const toolbar=$("voting-toolbar"), wanted=$("wanted-filter");
+ toolbar.hidden=!missingOnly;
+ wanted.disabled=!votesReady;
+ wanted.setAttribute("aria-pressed",String(wantOnly));
+ $("voting-status").textContent=voteLoading?"Loading votes…":votesReady?"One vote per browser & recipe.":"Voting unavailable.";
+ $("vote-retry").hidden=votesReady||voteLoading;
+}
+async function refreshVotes(){
+ if(voteLoading||votePending.size)return;
+ voteLoading=true;votingStatus();
+ try{
+  voteClient ||= NumenVoting.client(voteAPI,{storage:localStorage,crypto:globalThis.crypto});
+  voteCounts=await voteClient.read();votesReady=true;
+ }catch{votesReady=false;wantOnly=false;}
+ finally{voteLoading=false;if(missingOnly)render();else votingStatus();}
+}
+async function toggleVote(r){
+ if(!votesReady||voteLoading||votePending.has(voteKey(r)))return;
+ const k=voteKey(r), prior=voteInfo(r);
+ votePending.add(k);renderList();
+ try{voteCounts[k]=await voteClient.set(r.profession,r.id,!prior.voted);}
+ catch(e){toast(e.message||"Vote could not be saved.");}
+ finally{
+  votePending.delete(k);
+  if(missingOnly){renderList();renderDetails();for(const b of $("recipe-list").querySelectorAll(".vote-button"))if(b.dataset.voteKey===k){b.focus({preventScroll:true});break;}}
+ }
+}
+function makeVoteButton(r){
+ const info=voteInfo(r), k=voteKey(r);
+ const b=button("↑ "+(votesReady?info.count:"–"),()=>toggleVote(r),"vote-button");
+ b.dataset.voteKey=k;
+ b.disabled=!votesReady||voteLoading||votePending.has(k);
+ b.setAttribute("aria-label",(info.voted?"Withdraw vote for ":"Vote for ")+r.name+" ("+info.count+")");
+ b.setAttribute("aria-pressed",String(info.voted));
+ b.title=info.voted?"Withdraw your vote":"I want this recipe";
+ return b;
+}
 function loadJSON(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null;}}
 function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}}
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),2500);}
@@ -290,10 +333,11 @@ function status(){
   const p=member.maxSkill>0?Math.min(100,member.skill/member.maxSkill*100):0;
   $("skill-bar").style.width=p+"%";const bar=$("skill-bar").parentElement;bar.setAttribute("aria-valuemax",member.maxSkill||100);bar.setAttribute("aria-valuenow",member.skill);
  }
+ votingStatus();
  const fav=$("favorites-filter");fav.textContent=onlyFav?"★":"☆";fav.title=onlyFav?"Show all recipes":"Show favorites only";fav.setAttribute("aria-label",fav.title);fav.setAttribute("aria-pressed",String(onlyFav));
 }
 function visibleRecipes(){return missingOnly?(data.missingRecipes||[]):data.recipes;}
-function filtered(){return filterRecipes(visibleRecipes(),$("search").value,isFav,onlyFav);}
+function filtered(){const rs=filterRecipes(visibleRecipes(),$("search").value,isFav,onlyFav);return missingOnly&&wantOnly?NumenVoting.rankWanted(rs,voteCounts):rs;}
 function selectRecipe(r){
  selected=r.id;qty=1;
  for(const el of $("recipe-list").querySelectorAll(".recipe")){const active=el.dataset.recipeId===selected;el.classList.toggle("active",active);el.setAttribute("aria-pressed",String(active));}
@@ -303,8 +347,8 @@ function selectRecipe(r){
 function renderList(){
  const rs=filtered();if(!rs.some(r=>r.id===selected)){selected=rs[0]?.id??null;qty=1;}
  const list=$("recipe-list");list.replaceChildren();
- if(!rs.length){list.append(text("p",failed?"Could not load recipes.":visibleRecipes().length?(onlyFav?"No matching favorites.":"No matching recipes."):(missingOnly?"No missing recipes found.":"No recipes published yet."),"empty-list"));return;}
- groupRecipes(rs).forEach(({label,recipes},i)=>{
+ if(!rs.length){list.append(text("p",missingOnly&&wantOnly?"No requested recipes match.":failed?"Could not load recipes.":visibleRecipes().length?(onlyFav?"No matching favorites.":"No matching recipes."):(missingOnly?"No missing recipes found.":"No recipes published yet."),"empty-list"));return;}
+ (missingOnly&&wantOnly?[{label:"Most wanted",recipes:rs}]:groupRecipes(rs)).forEach(({label,recipes},i)=>{
   const group=text("section","","recipe-group");
   const items=text("div","","group-items");items.id="recipe-group-"+i;items.setAttribute("role","list");
   const arrow=text("span",collapsed.has(label)?"+":"−","chevron");arrow.setAttribute("aria-hidden","true");
@@ -318,7 +362,7 @@ function renderList(){
    const b=button("",()=>selectRecipe(r),"recipe"+(r.missing?" missing":"")+(r.id===selected?" active":""));b.dataset.recipeId=r.id;b.setAttribute("aria-pressed",String(r.id===selected));
    const star=text("span",isFav(r)?"★":"","favorite-mark");star.setAttribute("aria-hidden","true");
    const providerCount=text("span",String(r.providers.length),"provider-count");providerCount.setAttribute("aria-label",r.providers.length+" "+crafterLabel(r.providers.length));
-   b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);items.append(row);
+   b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);if(r.missing){row.className="vote-row";row.append(makeVoteButton(r));}items.append(row);
   }
   group.append(header,items);list.append(group);
  });
@@ -394,7 +438,7 @@ function populateMembers(){
 }
 function changeProfession(profession){
  if(!Object.hasOwn(catalogues,profession))return;
- activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;missingOnly=false;collapsed.clear();
+ activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;missingOnly=false;wantOnly=false;collapsed.clear();
  $("search").value="";
  const guild=catalogues[profession];
  data={...guild,recipes:mergeRecipes(guild.characters)};
@@ -436,12 +480,15 @@ $("character-filter").addEventListener("change",()=>changeMember($("character-fi
 $("favorites-filter").addEventListener("click",()=>{onlyFav=!onlyFav;collapsed.clear();render();});
 $("missing-filter").addEventListener("click",()=>{
  if(data.missingRecipes===null)return;
- missingOnly=!missingOnly;selectedMember="";selected=null;qty=1;onlyFav=false;collapsed.clear();
+ missingOnly=!missingOnly;selectedMember="";selected=null;qty=1;onlyFav=false;wantOnly=false;collapsed.clear();
  $("search").value="";
  $("character-filter").value="";
  data={...data,recipes:mergeRecipes(data.characters)};
  render();
+ if(missingOnly)refreshVotes();
 });
+$("wanted-filter").addEventListener("click",()=>{if(!missingOnly||!votesReady)return;wantOnly=!wantOnly;collapsed.clear();render();});
+$("vote-retry").addEventListener("click",refreshVotes);
 $("search").addEventListener("input",()=>{collapsed.clear();renderList();renderDetails();});
 async function init(){
  favs=Object.assign(Object.create(null),loadJSON(favKey)||{});

@@ -4,6 +4,7 @@ const vm=require("node:vm");
 const fs=require("node:fs");
 const path=require("node:path");
 const js=fs.readFileSync(path.join(__dirname,"..","app.js"),"utf8");
+const votingJS=fs.readFileSync(path.join(__dirname,"..","voting.js"),"utf8");
 const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
 
 // Minimal DOM harness for exercising the actual browser-side event handlers.
@@ -28,9 +29,10 @@ async function boot(snapshot,metadata={},initialHash=""){
  let fragment=initialHash;
  const location={get hash(){return fragment},set hash(value){fragment=value;events.hashchange?.();}};
  const window={location,addEventListener:(event,fn)=>{events[event]=fn;}};
- const sandbox={window,WH:{Tooltips:{refreshLinks:()=>{refreshes++;}}},document:{getElementById:id=>elements[id]??null,createElement:tag=>new Element(tag),body:new Element("body")},localStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},fetch:async url=>{requests.push(url);return {ok:true,json:async()=>url.startsWith('./')?snapshot:metadata[url]??{}}},matchMedia:()=>({matches:false}),navigator:{clipboard:{writeText:async()=>{}}},setTimeout,clearTimeout,console};
+ const sandbox={URL,crypto:require("node:crypto").webcrypto,window,WH:{Tooltips:{refreshLinks:()=>{refreshes++;}}},document:{getElementById:id=>elements[id]??null,createElement:tag=>new Element(tag),body:new Element("body")},localStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)},fetch:async (url,options)=>{requests.push(url);const value=metadata[url];return {ok:true,json:async()=>url.startsWith('./')?snapshot:typeof value==="function"?value(options):value??{}}},matchMedia:()=>({matches:false}),navigator:{clipboard:{writeText:async()=>{}}},setTimeout,clearTimeout,console};
+ vm.runInNewContext(votingJS,sandbox);
  vm.runInNewContext(js,sandbox);
- await new Promise(resolve=>setImmediate(resolve));elements.refreshCount=()=>refreshes;elements.requests=requests;elements.location=location;return elements;
+ await new Promise(resolve=>setImmediate(resolve));elements.refreshCount=()=>refreshes;elements.requests=requests;elements.location=location;elements.stored=stored;return elements;
 }
 
 const {validateSnapshot,normalizeGuild,mergeRecipes,filterRecipes,wowheadIconURL,wowheadReference}=require("../app.js");
@@ -300,4 +302,27 @@ test("missing records cannot overlap learned recipes or contain invalid counts",
  assert.throws(()=>normalizeCatalog(wrong),/Inconsistent missing recipe counts/);
  const unknown=missingFixture();unknown.professions[0].missingRecipes=[{...missingRecipe,id:"javascript:alert(1)"}];
  assert.throws(()=>normalizeCatalog(unknown),/Invalid or duplicate learned recipe/);
+});
+
+
+test("voting controls are only in Missing; aggregate votes, vote toggle and Most wanted update from API",async()=>{
+ const endpoint="https://team-numen-votes.nyktiqt.workers.dev";
+ const ids=await boot(missingFixture(),{
+  [endpoint+"/votes"]:{votes:{"Enchanting:555555":{count:2,voted:false}}},
+  [endpoint+"/vote"]:opts=>{const v=JSON.parse(opts.body);return {key:v.profession+":"+v.id,count:v.voted?3:2,voted:v.voted};}
+ });
+ assert.equal(ids["voting-toolbar"].hidden,true);
+ assert.equal(ids["recipe-list"].querySelectorAll(".vote-button").length,0);
+ ids["missing-filter"].click();await new Promise(r=>setImmediate(r));
+ assert.equal(ids["voting-toolbar"].hidden,false);
+ let b=ids["recipe-list"].querySelectorAll(".vote-button")[0];
+ assert.equal(b.textContent,"↑ 2");assert.equal(b.attrs["aria-pressed"],"false");
+ b.click();await new Promise(r=>setImmediate(r));
+ b=ids["recipe-list"].querySelectorAll(".vote-button")[0];
+ assert.equal(b.textContent,"↑ 3");assert.equal(b.attrs["aria-pressed"],"true");
+ assert.ok(ids.stored.get("team-numen-voter-v1"));
+ ids["wanted-filter"].click();assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ b=ids["recipe-list"].querySelectorAll(".vote-button")[0];b.click();await new Promise(r=>setImmediate(r));
+ assert.equal(ids["recipe-list"].querySelectorAll(".vote-button")[0].textContent,"↑ 2");
+ ids["missing-filter"].click();assert.equal(ids["voting-toolbar"].hidden,true);
 });

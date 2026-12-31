@@ -37,9 +37,12 @@ function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),cand
  const model=candidate?readCandidate(candidate):normalizeGuild({schema:1,characters:readExports(path.join(root,"data","characters"))});
  // Validate every export and duplicate before changing the output.
  fs.mkdirSync(path.join(out,"data"),{recursive:true});
- for(const name of ["index.html","style.css","app.js"])fs.copyFileSync(path.join(root,name),path.join(out,name));
+ for(const name of ["index.html","style.css","voting.js","app.js"])fs.copyFileSync(path.join(root,name),path.join(out,name));
  fs.writeFileSync(path.join(out,".nojekyll"),"");
  fs.writeFileSync(path.join(out,"data","catalog.json"),JSON.stringify(serialize(model),null,2)+"\n");
+ // Vote API uses a compact, allowlisted index, not user-supplied recipe IDs.
+ if(model.professions)fs.writeFileSync(path.join(out,"data","missing-vote-ids.json"),JSON.stringify({schema:1,professions:Object.fromEntries(Object.entries(model.professions).map(([p,m])=>[p,(m.missingRecipes||[]).map(r=>r.id)]))})+"\n");
+ else fs.rmSync(path.join(out,"data","missing-vote-ids.json"),{force:true});
  // Remove the retired addon from an existing local build; fresh CI has no downloads.
  const archive=path.join(out,"downloads","ForeverEnchantExport.zip");
  if(fs.existsSync(archive))fs.unlinkSync(archive);

@@ -7,10 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Enchanting · Team nuMen</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script>const whTooltips = {colorLinks: false, iconSize: true, renameLinks: false};</script>
   <script id="wowhead-tooltips" async src="https://wow.zamimg.com/js/tooltips.js"></script>
-  <script defer src="app.js?v=7"></script>
+  <script defer src="voting.js?v=1"></script>
+  <script defer src="app.js?v=8"></script>
 </head>
 <body>
 <main class="profession-book" aria-label="Team nuMen profession directory">
@@ -49,6 +50,11 @@
         <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search recipes…"></div>
         <button type="button" class="filter-button missing-filter" id="missing-filter" aria-pressed="false" title="Show guild-wide missing recipes" disabled>Missing</button>
         <button type="button" class="filter-button" id="favorites-filter" aria-pressed="false" title="Show favorites" aria-label="Show favorites only">☆</button>
+      </div>
+      <div id="voting-toolbar" class="voting-toolbar" hidden>
+        <button type="button" class="filter-button wanted-filter" id="wanted-filter" aria-pressed="false" disabled>Most wanted</button>
+        <span id="voting-status" role="status" aria-live="polite"></span>
+        <button type="button" class="vote-retry" id="vote-retry" hidden>Retry</button>
       </div>
       <div id="recipe-list" class="recipe-list" aria-label="Recipes grouped by category">
         <p class="empty-list">Loading recipes…</p>

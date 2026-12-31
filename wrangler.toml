@@ -1,0 +1,23 @@
+name = "team-numen-votes"
+main = "worker/index.mjs"
+compatibility_date = "2026-12-30"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "team-numen-votes"
+database_id = "c20b9345-f070-47fd-8184-cc020f58b94b"
+
+[[ratelimits]]
+name = "BROWSER_LIMIT"
+namespace_id = "2026123101"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "NETWORK_LIMIT"
+namespace_id = "2026123102"
+simple = { limit = 100, period = 60 }

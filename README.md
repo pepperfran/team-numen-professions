@@ -95,3 +95,16 @@ Wowhead.
 
 Source code is licensed under the GNU GPL v3, matching the original project.
 See LICENSE.
+
+
+## Anonymous recipe requests (Voting)
+
+In the Missing filter, the small arrow toggles a request for a currently missing recipe. Counts are shared across visitors; Most wanted shows only requested recipes, in descending order. A random browser ID is created and saved in localStorage only on the first vote. The API stores only a SHA-256 hash of that ID and the profession/recipe ID. No login, email, character name, IP address or browser fingerprint is stored in the votes database. Browser data deletion or a different device gives a different identity; this is a low-stakes demand signal, not a verified guild poll.
+
+Cloudflare Worker `team-numen-votes` uses D1 database `team-numen-votes` (EU jurisdiction). `worker/schema.sql` initializes its schema; `wrangler.toml` configures the D1 and two separate rate limit bindings (20 write attempts per browser/minute, 100 per network/minute). Cloudflare's counters are approximate and local to its edge locations. The database primary key prevents duplicates even across locations. PUT is idempotent and explicit (add or withdraw). Only valid missing recipes from the Pages build's ID-only catalogue are eligible. The Worker caches that list for up to 60 seconds; learned recipes and their votes are omitted from the active list, but historical votes remain stored and may reappear if they become missing again. The API accepts site-origin writes; origin headers are not identity credentials, so visitors outside the guild can also vote. No votes or browser IDs are written to GitHub. If the voting service is unavailable, the recipe catalogue still works.
+
+### Deploy / maintain
+
+Cloudflare Workers Builds: connect only `pepperfran/team-numen-professions`, use the repository root, production branch `main`, and deploy command `npx wrangler deploy`. The Worker name, D1 database binding and limits are in `wrangler.toml`. No new GitHub API token is needed. The Pages workflow publishes `data/missing-vote-ids.json` alongside the catalogue every six hours. Ensure the D1 schema has been applied once (D1 console or `wrangler d1 execute team-numen-votes --remote --file worker/schema.sql`). `/health` checks the DB and rate limit bindings. No API credentials, database rows, or worker logs are published in GitHub Pages.
+
+Run `node --test tests/*.test.js` with Node.js 24 and `python3 -m unittest discover -s tests -p test_sync_enchanting.py` before deploying.
