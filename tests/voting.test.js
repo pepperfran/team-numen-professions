@@ -24,17 +24,27 @@ function dbAdapter(){
   catch(e){db.exec("ROLLBACK");throw e;}
  }};
 }
-async function fixture(browser=20,network=100){
+function edgeCache(){
+ const entries=new Map();let now=0;
+ return {
+  entries, advance:ms=>{now+=ms;},
+  match:async key=>{const entry=entries.get(key);return entry&&entry.until>now?entry.response.clone():undefined;},
+  put:async(key,response)=>{const maxAge=Number(/max-age=(\d+)/.exec(response.headers.get("Cache-Control"))[1]);entries.set(key,{response:response.clone(),until:now+maxAge*1000});},
+  delete:async key=>entries.delete(key)
+ };
+}
+async function fixture(browser=20,network=100,read=120){
  const {createHandler}=await import("../worker/index.mjs");
  const DB=dbAdapter();
- const env={DB,BROWSER_LIMIT:makeLimit(browser),NETWORK_LIMIT:makeLimit(network)};
- const handle=createHandler({getCatalog:async()=>allow});
+ const env={DB,BROWSER_LIMIT:makeLimit(browser),NETWORK_LIMIT:makeLimit(network),READ_LIMIT:makeLimit(read)};
+ const cache=edgeCache();
+ const handle=createHandler({getCatalog:async()=>allow,getCache:()=>cache});
  const call=async(path,{method="GET",id=a,body,ip="192.0.2.1",site=origin,headers={}}={})=>{
   const h=new Headers(headers);if(site!==null)h.set("Origin",site);if(id!==null)h.set("X-Voter-ID",id);if(ip!==null)h.set("CF-Connecting-IP",ip);
   if(body!==undefined&&!h.has("Content-Type"))h.set("Content-Type","application/json");
   return handle(new Request(api+path,{method,headers:h,...(body===undefined?{}:{body:typeof body==="string"?body:JSON.stringify(body)})}),env);
  };
- return {call,DB,env};
+ return {call,DB,env,cache};
 }
 const vote=(profession="Enchanting",id="555",voted=true)=>({profession,id,voted});
 test("browser token is generated only for a write, survives reload and requires storage",()=>{
@@ -104,4 +114,65 @@ test("client uses server response and persists votes across a simulated reload",
  const reloaded=client(api,{storage:s,crypto,fetcher});assert.deepEqual((await reloaded.read())["Enchanting:555"],{count:1,voted:true});
  const other=client(api,{storage:store(),crypto,fetcher});assert.deepEqual((await other.read())["Enchanting:555"],{count:1,voted:false});
  assert.deepEqual(await reloaded.set("Enchanting","555",false),{count:0,voted:false});
+});
+
+
+test("read and health requests share an IP-based budget, independent of write limits",async()=>{
+ const {call,DB}=await fixture(20,100,2);
+ assert.equal((await call("/health",{id:null})).status,200);
+ assert.equal((await call("/votes",{id:null})).status,200);
+ let prepares=0;const prepare=DB.prepare;DB.prepare=(...args)=>{prepares++;return prepare(...args);};
+ const blocked=await call("/votes",{id:b});assert.equal(blocked.status,429);
+ assert.equal(blocked.headers.get("Retry-After"),"60");
+ assert.equal((await call("/health",{id:null})).status,429);
+ assert.equal(prepares,0);
+ assert.equal((await call("/votes",{id:null,ip:"192.0.2.2"})).status,200);
+ assert.equal((await call("/vote",{method:"PUT",body:vote()})).status,200);
+ assert.equal((await call("/votes",{id:null,ip:null})).status,403);
+ assert.equal((await call("/health",{ip:null})).status,403);
+});
+
+test("cached totals are reused but never include IDs, hashes or personalization",async()=>{
+ const {call,DB,cache}=await fixture();
+ await call("/vote",{method:"PUT",body:vote()});
+ let scans=0;const prepare=DB.prepare;DB.prepare=sql=>{if(sql.includes("GROUP BY"))scans++;return prepare(sql);};
+ let r=await call("/votes",{id:a});
+ assert.deepEqual((await r.json()).votes["Enchanting:555"],{count:1,voted:true});
+ assert.equal(r.headers.get("Cache-Control"),"no-store");
+ r=await call("/votes",{id:b});
+ assert.deepEqual((await r.json()).votes["Enchanting:555"],{count:1,voted:false});
+ assert.equal(scans,1);
+ const entry=[...cache.entries.values()][0];
+ assert.equal(entry.response.headers.get("Cache-Control"),"public, max-age=30");
+ assert.deepEqual(await entry.response.clone().json(),[{profession:"Enchanting",recipe_id:"555",count:1}]);
+ cache.advance(30_001);await call("/votes",{id:null});assert.equal(scans,2);
+ await call("/vote",{method:"PUT",id:b,body:vote()});assert.equal(cache.entries.size,0);
+ assert.deepEqual((await (await call("/votes",{id:null})).json()).votes["Enchanting:555"],{count:2,voted:false});
+});
+
+test("even with stale remote-edge totals, own vote and count are read freshly",async()=>{
+ const {call,DB}=await fixture();
+ await call("/votes",{id:null});
+ const hash=require("node:crypto").createHash("sha256").update(a).digest("hex");
+ DB.db.prepare("INSERT INTO votes VALUES (?,?,?)").run("Enchanting","555",hash);
+ assert.deepEqual((await (await call("/votes",{id:a})).json()).votes["Enchanting:555"],{count:1,voted:true});
+ assert.deepEqual((await (await call("/votes",{id:b})).json()).votes,{});
+ DB.db.prepare("DELETE FROM votes WHERE voter_hash=?").run(hash);
+ assert.deepEqual((await (await call("/votes",{id:a})).json()).votes,{});
+});
+
+test("health query is bounded and voter lookup has its own index",async()=>{
+ const {call,DB}=await fixture();
+ const queries=[];const prepare=DB.prepare;DB.prepare=sql=>{queries.push(sql);return prepare(sql);};
+ assert.equal((await call("/health",{id:null})).status,200);
+ assert.deepEqual(queries,["SELECT 1 AS ok FROM votes LIMIT 1"]);
+ const plan=DB.db.prepare("EXPLAIN QUERY PLAN SELECT profession, recipe_id FROM votes WHERE voter_hash=?").all("x".repeat(64));
+ assert.ok(plan.some(row=>row.detail.includes("votes_by_voter")));
+});
+
+test("cache failures do not break reads or confirmed writes",async()=>{
+ const {call,cache}=await fixture();
+ cache.match=cache.put=cache.delete=async()=>{throw Error("Unavailable");};
+ assert.equal((await call("/vote",{method:"PUT",body:vote()})).status,200);
+ assert.deepEqual((await (await call("/votes")).json()).votes["Enchanting:555"],{count:1,voted:true});
 });

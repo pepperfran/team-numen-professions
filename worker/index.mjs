@@ -16,6 +16,27 @@ function reply(status, body, extra={}) {
 }
 const err = (status,message,extra) => reply(status,{error:message},extra);
 const limited = () => err(429,"Too many votes. Please try again in a minute.",{"Retry-After":"60"});
+const READ_CACHE_KEY = "https://team-numen-votes.nyktiqt.workers.dev/__aggregate-cache-v1";
+const READ_CACHE_TTL = 30;
+const readLimited = () => err(429,"Too many requests. Please try again in a minute.",{"Retry-After":"60"});
+// The fixed cache key is independent of request headers, URLs and voter identities.
+// Only public recipe totals enter the edge cache; all API responses remain no-store.
+async function aggregateCounts(db, cache) {
+  try {
+    const hit=await cache?.match(READ_CACHE_KEY);
+    if(hit) return await hit.json();
+  } catch { /* Cache is an optimization, never a dependency. */ }
+  const {results}=await db.prepare("SELECT profession, recipe_id, COUNT(*) AS count FROM votes GROUP BY profession, recipe_id").all();
+  try {
+    await cache?.put(READ_CACHE_KEY,new Response(JSON.stringify(results),{headers:{
+      "Content-Type":"application/json","Cache-Control":"public, max-age="+READ_CACHE_TTL
+    }}));
+  } catch { /* A cache outage must not prevent voting. */ }
+  return results;
+}
+async function invalidateCounts(cache) {
+  try { await cache?.delete(READ_CACHE_KEY); } catch { /* Other edge locations expire after TTL. */ }
+}
 let cached, pending;
 async function catalog(fetcher=fetch,now=Date.now()) {
   if(cached && cached.until > now) return cached.keys;
@@ -54,30 +75,38 @@ async function smallJSON(request) {
     return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   } finally {reader.releaseLock();}
 }
-export function createHandler({getCatalog=catalog}={}) {
+export function createHandler({getCatalog=catalog,getCache=()=>globalThis.caches?.default}={}) {
   return async function handle(request,env) {
     const url=new URL(request.url);
     const origin=request.headers.get("Origin");
     if(origin && origin!==ORIGIN) return err(403,"Origin not allowed.");
     if(request.method==="OPTIONS") return reply(204,null,{"Access-Control-Max-Age":"600"});
-    if(url.pathname==="/health" && request.method==="GET") {
-      try {
-        await env.DB.prepare("SELECT COUNT(*) AS count FROM votes").first();
-        if(!env.NETWORK_LIMIT || !env.BROWSER_LIMIT) throw Error("Missing rate limiter");
-        return reply(200,{ok:true});
-      } catch {return err(503,"Voting unavailable.");}
-    }
-    if(!["/votes","/vote"].includes(url.pathname)) return err(404,"Not found.");
+    if(!["/votes","/vote","/health"].includes(url.pathname)) return err(404,"Not found.");
     if(url.search) return err(400,"Unexpected query.");
     const voter=request.headers.get("X-Voter-ID");
     if(voter!==null&&!validVoter(voter)) return err(400,"Invalid browser ID.");
     try {
-      if(url.pathname==="/votes"&&request.method==="GET"){
+      if(request.method==="GET" && ["/votes","/health"].includes(url.pathname)) {
+        const ip=request.headers.get("CF-Connecting-IP");
+        if(!ip) return err(403,"Network unavailable.");
+        if(!(await env.READ_LIMIT.limit({key:ip})).success) return readLimited();
+        if(url.pathname==="/health"){
+          if(!env.NETWORK_LIMIT || !env.BROWSER_LIMIT) throw Error("Missing rate limiter");
+          // Verify that the table is readable, even when empty, without counting every vote.
+          await env.DB.prepare("SELECT 1 AS ok FROM votes LIMIT 1").first();
+          return reply(200,{ok:true});
+        }
         const keys=await getCatalog();
-        const voterHash=voter?await hash(voter):"";
-        const {results}=await env.DB.prepare("SELECT profession, recipe_id, COUNT(*) AS count, MAX(voter_hash = ?) AS voted FROM votes GROUP BY profession, recipe_id").bind(voterHash).all();
+        const results=await aggregateCounts(env.DB,getCache());
         const votes={};
-        for(const r of results) if(keys.has(key(r.profession,r.recipe_id))) votes[key(r.profession,r.recipe_id)]={count:r.count,voted:Boolean(r.voted)};
+        for(const r of results) if(keys.has(key(r.profession,r.recipe_id))) votes[key(r.profession,r.recipe_id)]={count:r.count,voted:false};
+        // Read a voter's membership directly with a secondary index. For their own
+        // voted recipes, use fresh totals too, even if a different colo has stale totals.
+        if(voter){
+          const voterHash=await hash(voter);
+          const {results:own}=await env.DB.prepare("SELECT v.profession, v.recipe_id, (SELECT COUNT(*) FROM votes AS x WHERE x.profession=v.profession AND x.recipe_id=v.recipe_id) AS count FROM votes AS v WHERE v.voter_hash=?").bind(voterHash).all();
+          for(const r of own) if(keys.has(key(r.profession,r.recipe_id))) votes[key(r.profession,r.recipe_id)]={count:r.count,voted:true};
+        }
         return reply(200,{votes});
       }
       if(url.pathname!=="/vote"||request.method!=="PUT") return err(405,"Method not allowed.");
@@ -101,6 +130,7 @@ export function createHandler({getCatalog=catalog}={}) {
         env.DB.prepare("SELECT COUNT(*) AS count, COALESCE(MAX(voter_hash = ?),0) AS voted FROM votes WHERE profession=? AND recipe_id=?").bind(voterHash,profession,id)
       ]);
       const row=result.results[0];
+      await invalidateCounts(getCache());
       return reply(200,{key:key(profession,id),count:row.count,voted:Boolean(row.voted)});
     } catch {return err(503,"Voting temporarily unavailable. Please try again.");}
   };
