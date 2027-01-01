@@ -54,15 +54,14 @@ test("multi-profession build limits output to validated and separate public reco
    ...["Alchemy","Blacksmithing","Leatherworking","Tailoring","Cooking"].map(profession=>({profession,characters:[],sync}))
   ]};
   for(const entry of candidate.professions){
-   entry.missingRecipes=entry.profession==="Engineering"?[{id:123456,name:"Missing gadget",category:"Other",reagents:[],privateExtra:"not public"},{id:123457,name:"Excluded gadget",category:"Other",reagents:[],availability:"hidden"}]:[];
+   entry.missingRecipes=entry.profession==="Engineering"?[{id:123456,name:"Missing gadget",category:"Other",reagents:[],privateExtra:"not public"}]:[];
    entry.sync={...sync,staticRecipes:1000,staticKnownOverlap:0,missingRecipes:entry.missingRecipes.length,missingUnmappedRecipeIds:0,missingExcludedRecipeIds:0,missingUnknownMaterialLists:0};
   }
   const file=path.join(temp,"candidate.json");
   fs.writeFileSync(file,JSON.stringify(candidate));build(root,path.join(temp,"dist"),file);
   const output=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","catalog.json"),"utf8"));
   assert.equal(output.schema,2);
-  assert.ok(output.professions[1].missingRecipes.some(r=>r.name==="Missing gadget"));
-  assert.equal(output.professions[1].missingRecipes.find(r=>r.id==="123457").availability,"hidden");
+  assert.equal(output.professions[1].missingRecipes[0].name,"Missing gadget");
   assert.equal(output.professions[1].missingRecipes[0].providers,undefined);
   assert.equal(output.professions[1].missingRecipes[0].privateExtra,undefined);
   const allowlist=JSON.parse(fs.readFileSync(path.join(temp,"dist","data","missing-vote-ids.json"),"utf8"));

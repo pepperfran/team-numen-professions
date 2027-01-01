@@ -91,14 +91,9 @@ function normalizeGuild(input,profession="Enchanting"){
  if(input.missingRecipes!==undefined){
   if(!sync||!Array.isArray(input.missingRecipes))throw new Error("Missing recipes require synchronized static data.");
   const knownIds=new Set(characters.flatMap(c=>c.recipes.map(r=>r.id)));
-  const statuses=new Map(input.missingRecipes.map(raw=>{
-   const status=raw?.availability??"unverified";
-   if(!["available","unverified","hidden"].includes(status))throw Error("Invalid missing recipe availability.");
-   return [idValue(raw?.id),status];
-  }));
   missingRecipes=normalizeRecipes(input.missingRecipes,profession).map(r=>{
    if(knownIds.has(r.id))throw new Error("Missing recipe overlaps with known recipe.");
-   return {...r,availability:statuses.get(r.id),missing:true,providers:[],materialConflict:false,favorite:false};
+   return {...r,missing:true,providers:[],materialConflict:false,favorite:false};
   }).sort((a,b)=>recipeGroup(a).localeCompare(recipeGroup(b),"en")||a.name.localeCompare(b.name,"en"));
   if(sync.missingRecipes!==missingRecipes.length||!bounded(sync.staticRecipes,5000)||!sync.staticRecipes||!bounded(sync.staticKnownOverlap,sync.staticRecipes)||sync.staticKnownOverlap+missingRecipes.length>sync.staticRecipes||sync.missingUnknownMaterialLists!==missingRecipes.filter(r=>r.reagents===null).length)throw new Error("Inconsistent missing recipe counts.");
  }
@@ -209,16 +204,12 @@ const crafterLabel=n=>n===1?terms().singular:terms().plural;
 const collapsed=new Set();
 let toastTimer;
 const voteAPI="https://team-numen-votes.nyktiqt.workers.dev";
-let voteClient=null, voteCounts=Object.create(null), votesReady=false, voteLoading=false, wantOnly=false, showHidden=false;
+let voteClient=null, voteCounts=Object.create(null), votesReady=false, voteLoading=false, wantOnly=false;
 const votePending=new Set();
 const voteKey=r=>NumenVoting.key(r.profession,r.id);
 const voteInfo=r=>voteCounts[voteKey(r)]||{count:0,voted:false};
 function votingStatus(){
- const toolbar=$("voting-toolbar"), wanted=$("wanted-filter"), hidden=$("hidden-filter");
- const hiddenCount=(data.missingRecipes||[]).filter(r=>r.availability==="hidden").length;
- hidden.hidden=!hiddenCount;
- hidden.textContent=showHidden?"Hide excluded":"Show hidden ("+hiddenCount+")";
- hidden.setAttribute("aria-pressed",String(showHidden));
+ const toolbar=$("voting-toolbar"), wanted=$("wanted-filter");
  toolbar.hidden=!missingOnly;
  wanted.disabled=!votesReady;
  wanted.setAttribute("aria-pressed",String(wantOnly));
@@ -235,7 +226,7 @@ async function refreshVotes(){
  finally{voteLoading=false;if(missingOnly)render();else votingStatus();}
 }
 async function toggleVote(r){
- if(r.availability==="hidden"||!votesReady||voteLoading||votePending.has(voteKey(r)))return;
+ if(!votesReady||voteLoading||votePending.has(voteKey(r)))return;
  const k=voteKey(r), prior=voteInfo(r);
  votePending.add(k);renderList();
  try{voteCounts[k]=await voteClient.set(r.profession,r.id,!prior.voted);}
@@ -330,8 +321,7 @@ function status(){
  }
  const member=data.characters.find(c=>c.key===selectedMember);
  const allRecipeCount=mergeRecipes(data.characters).length;
- const visibleCount=missingOnly?visibleRecipes().length:0;
- $("guild-summary").textContent=missingOnly?visibleCount+" missing "+(visibleCount===1?"recipe":"recipes"):data.characters.length+" "+crafterLabel(data.characters.length)+" · "+allRecipeCount+" "+(allRecipeCount===1?"recipe":"recipes");
+ $("guild-summary").textContent=missingOnly?data.missingRecipes.length+" missing "+(data.missingRecipes.length===1?"recipe":"recipes"):data.characters.length+" "+crafterLabel(data.characters.length)+" · "+allRecipeCount+" "+(allRecipeCount===1?"recipe":"recipes");
  const missingFilter=$("missing-filter");
  missingFilter.disabled=data.missingRecipes===null;
  missingFilter.setAttribute("aria-pressed",String(missingOnly));
@@ -346,7 +336,7 @@ function status(){
  votingStatus();
  const fav=$("favorites-filter");fav.textContent=onlyFav?"★":"☆";fav.title=onlyFav?"Show all recipes":"Show favorites only";fav.setAttribute("aria-label",fav.title);fav.setAttribute("aria-pressed",String(onlyFav));
 }
-function visibleRecipes(){return missingOnly?(data.missingRecipes||[]).filter(r=>r.availability!=="hidden"||showHidden&&!wantOnly):data.recipes;}
+function visibleRecipes(){return missingOnly?(data.missingRecipes||[]):data.recipes;}
 function filtered(){const rs=filterRecipes(visibleRecipes(),$("search").value,isFav,onlyFav);return missingOnly&&wantOnly?NumenVoting.rankWanted(rs,voteCounts):rs;}
 function selectRecipe(r){
  selected=r.id;qty=1;
@@ -372,7 +362,7 @@ function renderList(){
    const b=button("",()=>selectRecipe(r),"recipe"+(r.missing?" missing":"")+(r.id===selected?" active":""));b.dataset.recipeId=r.id;b.setAttribute("aria-pressed",String(r.id===selected));
    const star=text("span",isFav(r)?"★":"","favorite-mark");star.setAttribute("aria-hidden","true");
    const providerCount=text("span",String(r.providers.length),"provider-count");providerCount.setAttribute("aria-label",r.providers.length+" "+crafterLabel(r.providers.length));
-   b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);if(r.missing&&r.availability!=="hidden"){row.className="vote-row";row.append(makeVoteButton(r));}else if(r.availability==="hidden"){b.className+=" unavailable";b.title="Hidden by recipe availability rules";}items.append(row);
+   b.append(text("span",r.name,"recipe-name"),providerCount,star);row.append(b);if(r.missing){row.className="vote-row";row.append(makeVoteButton(r));}items.append(row);
   }
   group.append(header,items);list.append(group);
  });
@@ -407,7 +397,7 @@ function renderDetails(){
  if(r.missing){
   const limited=(data.sync?.unavailableProfiles||0)+(data.sync?.incompleteProfiles||0);
   providers.append(text("p",limited?"No known crafter among accessible guild profiles. Some profiles are unavailable or incomplete.":"No known crafter in current guild profiles.","recipe-sub missing-notice"));
-  providers.append(text("p",r.availability==="hidden"?"Excluded by availability rules. Not open for voting.":r.availability==="available"?"Listed as available by source data or manual correction; verify in-game.":"Listed by Blizzard's recipe catalog; in-game obtainability is not verified.","recipe-sub"));
+  providers.append(text("p","Listed by Blizzard's recipe catalog; in-game obtainability is not verified.","recipe-sub"));
  }
  available.append(providers);box.append(available);
  if(r.materialConflict)box.append(text("p","Material quantities differ between exports. Showing "+r.materialSource+"’s snapshot.","recipe-sub conflict-note"));
@@ -448,7 +438,7 @@ function populateMembers(){
 }
 function changeProfession(profession){
  if(!Object.hasOwn(catalogues,profession))return;
- activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;missingOnly=false;wantOnly=false;showHidden=false;collapsed.clear();
+ activeProfession=profession;selectedMember="";selected=null;qty=1;onlyFav=false;missingOnly=false;wantOnly=false;collapsed.clear();
  $("search").value="";
  const guild=catalogues[profession];
  data={...guild,recipes:mergeRecipes(guild.characters)};
@@ -490,15 +480,14 @@ $("character-filter").addEventListener("change",()=>changeMember($("character-fi
 $("favorites-filter").addEventListener("click",()=>{onlyFav=!onlyFav;collapsed.clear();render();});
 $("missing-filter").addEventListener("click",()=>{
  if(data.missingRecipes===null)return;
- missingOnly=!missingOnly;selectedMember="";selected=null;qty=1;onlyFav=false;wantOnly=false;showHidden=false;collapsed.clear();
+ missingOnly=!missingOnly;selectedMember="";selected=null;qty=1;onlyFav=false;wantOnly=false;collapsed.clear();
  $("search").value="";
  $("character-filter").value="";
  data={...data,recipes:mergeRecipes(data.characters)};
  render();
  if(missingOnly)refreshVotes();
 });
-$("wanted-filter").addEventListener("click",()=>{if(!missingOnly||!votesReady)return;wantOnly=!wantOnly;showHidden=false;collapsed.clear();render();});
-$("hidden-filter").addEventListener("click",()=>{if(!missingOnly)return;showHidden=!showHidden;wantOnly=false;collapsed.clear();render();});
+$("wanted-filter").addEventListener("click",()=>{if(!missingOnly||!votesReady)return;wantOnly=!wantOnly;collapsed.clear();render();});
 $("vote-retry").addEventListener("click",refreshVotes);
 $("search").addEventListener("input",()=>{collapsed.clear();renderList();renderDetails();});
 async function init(){

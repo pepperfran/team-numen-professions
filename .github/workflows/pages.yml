@@ -27,21 +27,12 @@ jobs:
       - name: Run tests
         run: |
           node --test tests/*.test.js
-          python3 -m unittest discover -s tests -p 'test_*.py'
+          python3 -m unittest discover -s tests -p test_sync_enchanting.py
       - name: Synchronize guild professions
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
         run: python3 scripts/sync-enchanting.py --all-professions --out "$RUNNER_TEMP/professions-candidate.json"
-      - name: Classify missing recipe availability
-        run: python3 scripts/recipe-availability.py --candidate "$RUNNER_TEMP/professions-candidate.json" --report-dir "$RUNNER_TEMP/recipe-cleanup"
-      - name: Archive recipe cleanup report
-        uses: actions/upload-artifact@v4
-        with:
-          name: recipe-cleanup-report
-          path: ${{ runner.temp }}/recipe-cleanup/
-          retention-days: 90
-          if-no-files-found: error
       - name: Build synchronized catalogue
         run: node scripts/build.js --sync "$RUNNER_TEMP/professions-candidate.json"
       - name: Upload pages artifact

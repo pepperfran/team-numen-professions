@@ -264,5 +264,3 @@ footer a {color:inherit;text-decoration:underline}
 .vote-button:hover:not(:disabled),.vote-button[aria-pressed="true"] {color:#f4dd97;background:#4b3b1c;border-color:#bc9550}
 .vote-button:disabled {opacity:.5;cursor:default}
 .vote-button:focus-visible {outline:2px solid #dfc184;outline-offset:1px}
-
-.recipe.unavailable .recipe-name {color:#b0a28e; text-decoration:line-through}

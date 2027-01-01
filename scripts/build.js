@@ -41,7 +41,7 @@ function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),cand
  fs.writeFileSync(path.join(out,".nojekyll"),"");
  fs.writeFileSync(path.join(out,"data","catalog.json"),JSON.stringify(serialize(model),null,2)+"\n");
  // Vote API uses a compact, allowlisted index, not user-supplied recipe IDs.
- if(model.professions)fs.writeFileSync(path.join(out,"data","missing-vote-ids.json"),JSON.stringify({schema:1,professions:Object.fromEntries(Object.entries(model.professions).map(([p,m])=>[p,(m.missingRecipes||[]).filter(r=>r.availability!=="hidden").map(r=>r.id)]))})+"\n");
+ if(model.professions)fs.writeFileSync(path.join(out,"data","missing-vote-ids.json"),JSON.stringify({schema:1,professions:Object.fromEntries(Object.entries(model.professions).map(([p,m])=>[p,(m.missingRecipes||[]).map(r=>r.id)]))})+"\n");
  else fs.rmSync(path.join(out,"data","missing-vote-ids.json"),{force:true});
  // Remove the retired addon from an existing local build; fresh CI has no downloads.
  const archive=path.join(out,"downloads","ForeverEnchantExport.zip");
