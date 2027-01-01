@@ -33,9 +33,50 @@ function serialize(model){
  if(model.professions)return {schema:2,guild:"Team nuMen",professions:Object.entries(model.professions).map(([profession,m])=>({profession,...entry(m)}))};
  return {schema:1,guild:"Team nuMen",...entry(model)};
 }
+// Repository-owned, exact Spell IDs only. An exclusion is never interpreted as
+// evidence that an unlisted recipe should also be hidden.
+function readExclusions(file){
+ try{
+  if(fs.statSync(file).size>1024*1024)throw Error("File exceeds 1 MiB.");
+  const raw=JSON.parse(fs.readFileSync(file,"utf8"));
+  const isObject=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+  if(!isObject(raw)||Object.keys(raw).some(p=>!Object.hasOwn(professions,p)))throw Error("Expected an object with supported profession names.");
+  const result=new Map();
+  for(const [profession,rows] of Object.entries(raw)){
+   if(!isObject(rows)||Object.keys(rows).length>5000)throw Error("Invalid exclusion list for "+profession+".");
+   const ids=new Map();
+   for(const [id,note] of Object.entries(rows)){
+    if(!/^[1-9]\d*$/.test(id)||!Number.isSafeInteger(Number(id)))throw Error("Invalid Spell ID in "+profession+": "+JSON.stringify(id));
+    if(typeof note!=="string"||note.length>300||/[\u0000-\u001f\u007f]/.test(note))throw Error("Invalid exclusion note for "+profession+" / "+id+".");
+    ids.set(id,note);
+   }
+   result.set(profession,ids);
+  }
+  return result;
+ }catch(err){throw Error("recipe-exclusions.json: "+err.message);}
+}
+function applyExclusions(model,exclusions,log=console.log){
+ for(const [profession,m] of Object.entries(model.professions||{Enchanting:model})){
+  const ids=exclusions.get(profession);
+  if(!ids?.size||m.missingRecipes===null)continue;
+  const applied=new Set();
+  const remaining=m.missingRecipes.filter(r=>{
+   if(!ids.has(r.id))return true;
+   applied.add(r.id);
+   log("Manual exclusion: "+JSON.stringify({profession,spellId:r.id,name:r.name,note:ids.get(r.id)}));
+   return false;
+  });
+  m.missingRecipes=remaining;
+  m.sync={...m.sync,missingRecipes:remaining.length,missingUnknownMaterialLists:remaining.filter(r=>r.reagents===null).length};
+  log("Manual exclusions for "+profession+": "+applied.size+" applied; "+(ids.size-applied.size)+" not currently missing (retained for future syncs).");
+ }
+ return model;
+}
 function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),candidate=null){
  const model=candidate?readCandidate(candidate):normalizeGuild({schema:1,characters:readExports(path.join(root,"data","characters"))});
- // Validate every export and duplicate before changing the output.
+ // Validate all inputs and apply exclusions before changing the output. Known
+ // recipes are never filtered; the voting allowlist uses the same missing list.
+ applyExclusions(model,readExclusions(path.join(root,"data","recipe-exclusions.json")));
  fs.mkdirSync(path.join(out,"data"),{recursive:true});
  for(const name of ["index.html","style.css","voting.js","app.js"])fs.copyFileSync(path.join(root,name),path.join(out,name));
  fs.writeFileSync(path.join(out,".nojekyll"),"");
@@ -53,4 +94,4 @@ function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),cand
 if(require.main===module){
  try{const args=process.argv.slice(2);if(args.length&&!(args.length===2&&args[0]==="--sync"))throw Error("Usage: node scripts/build.js [--sync candidate.json]");build(undefined,undefined,args[1]||null);}catch(e){console.error("Build failed: "+e.message);process.exitCode=1;}
 }
-module.exports={readExports,readCandidate,build};
+module.exports={readExports,readCandidate,readExclusions,applyExclusions,build};

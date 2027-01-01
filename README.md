@@ -28,8 +28,38 @@ have been learned by a guild crafter.
 Unmapped IDs, obvious internal/test recipes and ambiguous spell/name aliases
 are omitted rather than guessed. The static source is not proof that every
 listed recipe is currently obtainable; unavailable character profiles also
-mean that zero known providers is not proof of zero actual providers. There
-is no voting, request persistence or submission endpoint in this version.
+mean that zero known providers is not proof of zero actual providers.
+
+### Manually exclude a missing recipe
+
+Repository maintainers can edit [data/recipe-exclusions.json](data/recipe-exclusions.json)
+directly on GitHub (pencil icon). Open the recipe's Wowhead link on the site
+and copy its numeric **Spell ID** from `spell=12345`. Do not use the formula
+item ID or Blizzard recipe ID. Add the ID under its profession, using the
+recipe name and/or a short reason as the value, for example:
+
+```json
+"Enchanting": {
+  "12345": "Example recipe — not currently obtainable"
+}
+```
+
+This example is illustrative, not an actual exclusion. Multiple entries in
+one profession are separated by commas. Commit the file and the next
+successful Pages build will exclude the recipe from Missing and Most wanted,
+including the voting allowlist. Delete the entry to restore it if it is still
+missing. Known recipes and crafter information are never filtered by this
+list; historical votes stay stored and can reappear when a recipe is eligible
+again. Entries that do not match a currently missing recipe are retained for
+future synchronizations. The build log lists explicit matches per profession;
+the JSON file and its Git history serve as the permanent manual record.
+
+The list starts empty, is scoped by profession and exact Spell ID, and adds no
+external data sources or automatic availability inference. Invalid JSON,
+unsupported profession names, or malformed IDs prevent publication rather than
+silently changing the list. Only users with repository write access can change
+it. The file is not copied into the deployed website, but the repository and
+commit history are public, so do not include sensitive information in notes.
 
 ## Automatic profession synchronization
 
