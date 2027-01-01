@@ -326,3 +326,23 @@ test("voting controls are only in Missing; aggregate votes, vote toggle and Most
  assert.equal(ids["recipe-list"].querySelectorAll(".vote-button")[0].textContent,"↑ 2");
  ids["missing-filter"].click();assert.equal(ids["voting-toolbar"].hidden,true);
 });
+
+test("hidden recipes are retained for review, excluded from default Missing and cannot vote",async()=>{
+ const input=missingFixture(),entry=input.professions[0];
+ entry.missingRecipes.push({id:555556,name:"Hidden future recipe",category:"Weapon Enchants",reagents:[],availability:"hidden"});
+ entry.sync.missingRecipes++;
+ const ids=await boot(input);
+ ids["missing-filter"].click();await new Promise(r=>setImmediate(r));
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ assert.equal(ids["hidden-filter"].hidden,false);
+ ids["hidden-filter"].click();
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,2);
+ assert.equal(ids["recipe-list"].querySelectorAll(".vote-button").length,1);
+ assert.equal(ids["hidden-filter"].attrs["aria-pressed"],"true");
+ const hidden=ids["recipe-list"].querySelectorAll(".recipe").find(r=>r.dataset.recipeId==="555556");
+ hidden.click();
+ assert.match(allText(ids.details),/Not open for voting/);
+ ids["hidden-filter"].click();
+ assert.equal(ids["recipe-list"].querySelectorAll(".recipe").length,1);
+ assert.throws(()=>require("../app.js").normalizeCatalog({...input,professions:input.professions.map((e,i)=>i?e:{...e,missingRecipes:e.missingRecipes.map((r,j)=>j?r:{...r,availability:"invalid"})})}),/Invalid missing recipe availability/);
+});
