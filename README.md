@@ -50,11 +50,20 @@ successful Pages build will exclude the recipe from Missing and Most wanted,
 including the voting allowlist. Delete the entry to restore it if it is still
 missing. Known recipes and crafter information are never filtered by this
 list; historical votes stay stored and can reappear when a recipe is eligible
-again. Entries that do not match a currently missing recipe are retained for
-future synchronizations. The build log lists explicit matches per profession;
-the JSON file and its Git history serve as the permanent manual record.
+again. If a freshly validated Blizzard guild profile contains an excluded
+Spell ID, the exclusion is removed permanently from the JSON file by the
+scheduled workflow, even if all providers subsequently leave the guild or
+unlearn the profession. Only a positive match of profession and exact Spell ID
+can retire an entry; missing profiles, static listings, older exports and
+same-name recipes do not. Other exclusions remain intact. The build log records
+both filtered and restored IDs per profession; the JSON file and Git history
+serve as the permanent manual record. Only the dedicated persistence job
+receives repository write permission, only when removals are needed, and it
+never receives Blizzard credentials. It validates that the change only removes
+entries and pushes without force; a concurrent edit causes the run to fail
+rather than overwrite that edit.
 
-The list starts empty, is scoped by profession and exact Spell ID, and adds no
+The list is scoped by profession and exact Spell ID, and adds no
 external data sources or automatic availability inference. Invalid JSON,
 unsupported profession names, or malformed IDs prevent publication rather than
 silently changing the list. Only users with repository write access can change

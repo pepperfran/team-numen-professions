@@ -55,6 +55,24 @@ function readExclusions(file){
   return result;
  }catch(err){throw Error("recipe-exclusions.json: "+err.message);}
 }
+// Only the freshly validated Blizzard character profiles can retire a manual
+// exclusion. A static recipe listing, missing profile, same-name recipe or
+// historic addon export alone is not evidence that the recipe is obtainable.
+function reconcileExclusions(model,exclusions,log=console.log){
+ let removed=0;
+ for(const [profession,m] of Object.entries(model.professions||{Enchanting:model})){
+  const ids=exclusions.get(profession);
+  if(!ids?.size)continue;
+  const learned=new Set(m.characters.filter(c=>c.source==="Blizzard API").flatMap(c=>c.recipes.map(r=>r.id)));
+  for(const [id,note] of ids){
+   if(!learned.has(id))continue;
+   ids.delete(id);
+   removed++;
+   log("Manual exclusion retired (learned in Blizzard profile): "+JSON.stringify({profession,spellId:id,note}));
+  }
+ }
+ return removed;
+}
 function applyExclusions(model,exclusions,log=console.log){
  for(const [profession,m] of Object.entries(model.professions||{Enchanting:model})){
   const ids=exclusions.get(profession);
@@ -72,11 +90,13 @@ function applyExclusions(model,exclusions,log=console.log){
  }
  return model;
 }
-function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),candidate=null){
+function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),candidate=null,reconciledFile=null){
  const model=candidate?readCandidate(candidate):normalizeGuild({schema:1,characters:readExports(path.join(root,"data","characters"))});
  // Validate all inputs and apply exclusions before changing the output. Known
  // recipes are never filtered; the voting allowlist uses the same missing list.
- applyExclusions(model,readExclusions(path.join(root,"data","recipe-exclusions.json")));
+ const exclusions=readExclusions(path.join(root,"data","recipe-exclusions.json"));
+ const retired=candidate?reconcileExclusions(model,exclusions):0;
+ applyExclusions(model,exclusions);
  fs.mkdirSync(path.join(out,"data"),{recursive:true});
  for(const name of ["index.html","style.css","voting.js","app.js"])fs.copyFileSync(path.join(root,name),path.join(out,name));
  fs.writeFileSync(path.join(out,".nojekyll"),"");
@@ -89,9 +109,15 @@ function build(root=path.resolve(__dirname,".."),out=path.join(root,"dist"),cand
  if(fs.existsSync(archive))fs.unlinkSync(archive);
  if(fs.existsSync(path.join(out,"downloads"))&&!fs.readdirSync(path.join(out,"downloads")).length)fs.rmdirSync(path.join(out,"downloads"));
  for(const [profession,m] of Object.entries(model.professions||{Enchanting:model}))console.log("Built "+profession+": "+m.characters.length+" crafter(s), "+mergeRecipes(m.characters).length+" distinct recipes"+(m.missingRecipes===null?".":", "+m.missingRecipes.length+" missing recipes."));
+ // The read-only build emits a separate file for the narrowly scoped
+ // persistence job only when a validated live scan actually retires entries.
+ if(retired&&reconciledFile){
+  const remaining=Object.fromEntries([...exclusions].map(([p,ids])=>[p,Object.fromEntries(ids)]));
+  fs.writeFileSync(reconciledFile,JSON.stringify(remaining,null,2)+"\n",{flag:"wx"});
+ }
  return model;
 }
 if(require.main===module){
- try{const args=process.argv.slice(2);if(args.length&&!(args.length===2&&args[0]==="--sync"))throw Error("Usage: node scripts/build.js [--sync candidate.json]");build(undefined,undefined,args[1]||null);}catch(e){console.error("Build failed: "+e.message);process.exitCode=1;}
+ try{const args=process.argv.slice(2);if(args.length&&!(args.length===2&&args[0]==="--sync"))throw Error("Usage: node scripts/build.js [--sync candidate.json]");build(undefined,undefined,args[1]||null,process.env.RECONCILED_EXCLUSIONS_FILE||null);}catch(e){console.error("Build failed: "+e.message);process.exitCode=1;}
 }
-module.exports={readExports,readCandidate,readExclusions,applyExclusions,build};
+module.exports={readExports,readCandidate,readExclusions,applyExclusions,reconcileExclusions,build};

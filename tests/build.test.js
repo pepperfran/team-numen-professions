@@ -4,7 +4,8 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const os=require("node:os");
-const {readExports,readExclusions,build}=require("../scripts/build");
+const {readExports,readExclusions,reconcileExclusions,build}=require("../scripts/build");
+const {persistExclusions}=require("../scripts/persist-exclusions");
 const {normalizeCatalog}=require("../app.js");
 const root=path.join(__dirname,"..");
 test("production build outputs only approved static files and no retired addon",()=>{
@@ -88,7 +89,8 @@ test("multi-profession build limits output to validated and separate public reco
   candidate.professions[1].sync.missingUnknownMaterialLists=1;
   fs.writeFileSync(file,JSON.stringify(candidate));
   fs.writeFileSync(exclusions,JSON.stringify({Engineering:{123456:"Not available",19788:"Already learned",987654:"Not currently listed"}}));
-  build(fixtureRoot,fixtureOut,file);
+  const reconciled=path.join(temp,"reconciled.json");
+  build(fixtureRoot,fixtureOut,file,reconciled);
   const publicFile=path.join(fixtureOut,"data","catalog.json");
   const indexFile=path.join(fixtureOut,"data","missing-vote-ids.json");
   const filtered=JSON.parse(fs.readFileSync(publicFile,"utf8"));
@@ -101,6 +103,25 @@ test("multi-profession build limits output to validated and separate public reco
   assert.deepEqual(JSON.parse(fs.readFileSync(indexFile,"utf8")).professions.Engineering,["123457"]);
   assert.equal(fs.existsSync(path.join(fixtureOut,"data","recipe-exclusions.json")),false);
   assert.equal(fs.readFileSync(publicFile,"utf8").includes("Not available"),false);
+  // A positive exact-ID match retires only that entry. Retained exclusions
+  // survive missing profiles and static IDs not present in the scan.
+  assert.deepEqual(JSON.parse(fs.readFileSync(reconciled,"utf8")),{Engineering:{123456:"Not available",987654:"Not currently listed"}});
+  assert.equal(persistExclusions(exclusions,reconciled),1);
+  // A later scan after the last provider unlearns it must show it as missing,
+  // and it must be votable again without any manual intervention.
+  const learned=candidate.professions[1].characters[0].recipes.pop();
+  candidate.professions[1].missingRecipes.push(learned);
+  candidate.professions[1].sync.missingRecipes++;
+  fs.writeFileSync(file,JSON.stringify(candidate));
+  const next=path.join(temp,"next-reconciled.json");
+  build(fixtureRoot,fixtureOut,file,next);
+  assert.deepEqual(JSON.parse(fs.readFileSync(indexFile,"utf8")).professions.Engineering.sort(),["123457","19788"]);
+  assert.equal(fs.existsSync(next),false);
+  candidate.professions[1].missingRecipes.pop();
+  candidate.professions[1].characters[0].recipes.push(learned);
+  candidate.professions[1].sync.missingRecipes--;
+  fs.writeFileSync(file,JSON.stringify(candidate));
+  build(fixtureRoot,fixtureOut,file);
   const published=fs.readFileSync(publicFile,"utf8");
   fs.writeFileSync(exclusions,JSON.stringify({Engineering:{"123456":true}}));
   assert.throws(()=>build(fixtureRoot,fixtureOut,file),/recipe-exclusions\.json: Invalid exclusion note/);
@@ -138,5 +159,33 @@ test("manual exclusions accept only configured professions and canonical Spell I
    fs.writeFileSync(file,JSON.stringify(invalid));assert.throws(()=>readExclusions(file),/recipe-exclusions\.json:/);
   }
   fs.writeFileSync(file,"{");assert.throws(()=>readExclusions(file),/recipe-exclusions\.json:/);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+});
+
+test("reconciliation requires a learned Blizzard ID in the same profession",()=>{
+ const exclusions=new Map([["Enchanting",new Map([["42","same name"],["43","old export"],["44","known"],["45","unknown"]])],["Cooking",new Map([["44","same ID different profession"]])]]);
+ const model={professions:{
+  Enchanting:{characters:[{source:"Blizzard API",recipes:[{id:"44",name:"Enchant"}]},{source:"WoW Forever addon",recipes:[{id:"43"}]}],missingRecipes:[{id:"42",name:"Enchant"}]},
+  Cooking:{characters:[],missingRecipes:[]}
+ }};
+ assert.equal(reconcileExclusions(model,exclusions,()=>{}),1);
+ assert.deepEqual([...exclusions.get("Enchanting").keys()],["42","43","45"]);
+ assert.equal(exclusions.get("Cooking").has("44"),true);
+ assert.equal(reconcileExclusions(model,exclusions,()=>{}),0);
+});
+test("persistence rejects artifacts that add, change, or replace entries",()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),"numen-reconcile-"));
+ try{
+  const file=path.join(temp,"exclusions.json"),artifact=path.join(temp,"artifact.json");
+  const original=JSON.stringify({Enchanting:{"12":"A","13":"B"},Cooking:{"12":"C"}});
+  fs.writeFileSync(file,original);
+  for(const payload of [{Enchanting:{"13":"B","14":"D"},Cooking:{"12":"C"}},{Enchanting:{"13":"changed"},Cooking:{"12":"C"}},{Enchanting:{"13":"B"}},{Enchanting:{"13":"B"},Alchemy:{"12":"C"}},JSON.parse(original)]){
+   fs.writeFileSync(artifact,JSON.stringify(payload));
+   assert.throws(()=>persistExclusions(file,artifact),/Reconciliation/);
+   assert.equal(fs.readFileSync(file,"utf8"),original);
+  }
+  fs.writeFileSync(artifact,JSON.stringify({Enchanting:{"13":"B"},Cooking:{"12":"C"}}));
+  assert.equal(persistExclusions(file,artifact),1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file,"utf8")),{Enchanting:{"13":"B"},Cooking:{"12":"C"}});
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
